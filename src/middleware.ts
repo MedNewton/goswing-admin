@@ -13,6 +13,8 @@ const isPublicRoute = createRouteMatcher([
   "/login(.*)",
   "/accept-invite(.*)",
   "/api/webhooks/clerk(.*)",
+  // Mobile app endpoints check the bearer token themselves and answer JSON 401.
+  "/api/mobile(.*)",
   "/discover(.*)",
 ]);
 
