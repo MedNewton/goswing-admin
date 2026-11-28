@@ -174,3 +174,106 @@ export async function fetchPhoto(name: string, maxWidth: number): Promise<Respon
     signal: AbortSignal.timeout(10000),
   });
 }
+
+// ---------------------------------------------------------------------------
+// Nearby places for the map (bars, clubs, restaurants, cafés, concert halls)
+// ---------------------------------------------------------------------------
+
+export type NearbyKind = "club" | "bar" | "pub" | "restaurant" | "cafe" | "concert_hall";
+
+export type GoogleNearbyPlace = {
+  placeId: string;
+  name: string;
+  kind: NearbyKind;
+  location: { lat: number; lng: number };
+  address: string | null;
+};
+
+/**
+ * One Nearby Search per group (max 20 results each), so a dense area still
+ * returns clubs and bars instead of 20 restaurants. Pro field mask only:
+ * ratings and hours are fetched by lookupPlace when a place is opened.
+ */
+const NEARBY_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
+  ["night_club"],
+  ["bar", "pub", "wine_bar"],
+  ["restaurant"],
+  ["cafe", "coffee_shop"],
+  ["concert_hall"],
+];
+
+const NEARBY_MASK = "places.id,places.displayName,places.location,places.types,places.primaryType,places.shortFormattedAddress";
+
+/** Our category for a Google place, from its types; null = not a place we show. */
+function nearbyKind(types: ReadonlyArray<string>): NearbyKind | null {
+  const has = (t: string) => types.includes(t);
+  if (has("night_club")) return "club";
+  if (has("pub")) return "pub";
+  if (has("bar") || has("wine_bar") || has("cocktail_bar")) return "bar";
+  if (has("concert_hall")) return "concert_hall";
+  if (has("cafe") || has("coffee_shop")) return "cafe";
+  if (types.some((t) => t === "restaurant" || t.endsWith("_restaurant"))) return "restaurant";
+  return null;
+}
+
+const nearbyCache = new Map<string, { at: number; value: GoogleNearbyPlace[] }>();
+
+export async function nearbyPlaces(input: {
+  lat: number;
+  lng: number;
+  radiusM: number;
+  lang: string;
+}): Promise<GoogleNearbyPlace[]> {
+  const key = placesKey();
+  if (!key) throw new PlacesUnavailableError("Google Places key is not configured.");
+  const radius = Math.round(Math.min(Math.max(input.radiusM, 300), 5000) / 100) * 100;
+  // ~1 km tiles, so small pans reuse the same answer.
+  const cacheKey = [input.lat.toFixed(2), input.lng.toFixed(2), radius, input.lang].join("|");
+  const hit = nearbyCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
+
+  const center = { latitude: input.lat, longitude: input.lng };
+  const results = await Promise.all(
+    NEARBY_GROUPS.map(async (includedTypes) => {
+      const res = await fetch(`${PLACES_URL}/places:searchNearby`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": NEARBY_MASK },
+        body: JSON.stringify({
+          includedTypes,
+          maxResultCount: 20,
+          rankPreference: "DISTANCE",
+          languageCode: input.lang,
+          locationRestriction: { circle: { center, radius } },
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) {
+        console.error("[mobile/places] Google nearby search failed", includedTypes, res.status, await res.text().catch(() => ""));
+        throw new PlacesUnavailableError(`Google Places returned ${res.status}.`);
+      }
+      const data = (await res.json()) as {
+        places?: { id: string; displayName?: { text?: string }; location?: { latitude: number; longitude: number }; types?: string[]; shortFormattedAddress?: string }[];
+      };
+      return data.places ?? [];
+    }),
+  );
+
+  const seen = new Set<string>();
+  const out: GoogleNearbyPlace[] = [];
+  for (const p of results.flat()) {
+    if (seen.has(p.id) || !p.location || !p.displayName?.text) continue;
+    const kind = nearbyKind(p.types ?? []);
+    if (!kind) continue;
+    seen.add(p.id);
+    out.push({
+      placeId: p.id,
+      name: p.displayName.text,
+      kind,
+      location: { lat: p.location.latitude, lng: p.location.longitude },
+      address: p.shortFormattedAddress ?? null,
+    });
+  }
+  if (nearbyCache.size > 2000) nearbyCache.clear();
+  nearbyCache.set(cacheKey, { at: Date.now(), value: out });
+  return out;
+}
