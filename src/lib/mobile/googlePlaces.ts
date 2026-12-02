@@ -187,6 +187,12 @@ export type GoogleNearbyPlace = {
   kind: NearbyKind;
   location: { lat: number; lng: number };
   address: string | null;
+  /** Only with `details` (Discover): rating, open status, price and a photo. */
+  rating?: number | null;
+  ratingCount?: number | null;
+  openNow?: boolean | null;
+  priceLevel?: number | null;
+  photo?: { name: string; attribution: string | null } | null;
 };
 
 /**
@@ -203,6 +209,15 @@ const NEARBY_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
 ];
 
 const NEARBY_MASK = "places.id,places.displayName,places.location,places.types,places.primaryType,places.shortFormattedAddress";
+/** Discover lists need ratings, open status, price and a cover photo (Enterprise fields). */
+const NEARBY_DETAILS_MASK = [
+  NEARBY_MASK,
+  "places.rating",
+  "places.userRatingCount",
+  "places.priceLevel",
+  "places.currentOpeningHours.openNow",
+  "places.photos",
+].join(",");
 
 /** Our category for a Google place, from its types; null = not a place we show. */
 function nearbyKind(types: ReadonlyArray<string>): NearbyKind | null {
@@ -223,12 +238,15 @@ export async function nearbyPlaces(input: {
   lng: number;
   radiusM: number;
   lang: string;
+  /** Discover: extra fields, ranked by popularity instead of distance. */
+  details?: boolean;
 }): Promise<GoogleNearbyPlace[]> {
   const key = placesKey();
   if (!key) throw new PlacesUnavailableError("Google Places key is not configured.");
   const radius = Math.round(Math.min(Math.max(input.radiusM, 300), 5000) / 100) * 100;
   // ~1 km tiles, so small pans reuse the same answer.
-  const cacheKey = [input.lat.toFixed(2), input.lng.toFixed(2), radius, input.lang].join("|");
+  const details = input.details === true;
+  const cacheKey = [input.lat.toFixed(2), input.lng.toFixed(2), radius, input.lang, details ? "d" : "p"].join("|");
   const hit = nearbyCache.get(cacheKey);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
@@ -237,11 +255,11 @@ export async function nearbyPlaces(input: {
     NEARBY_GROUPS.map(async (includedTypes) => {
       const res = await fetch(`${PLACES_URL}/places:searchNearby`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": NEARBY_MASK },
+        headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": details ? NEARBY_DETAILS_MASK : NEARBY_MASK },
         body: JSON.stringify({
           includedTypes,
           maxResultCount: 20,
-          rankPreference: "DISTANCE",
+          rankPreference: details ? "POPULARITY" : "DISTANCE",
           languageCode: input.lang,
           locationRestriction: { circle: { center, radius } },
         }),
@@ -252,7 +270,18 @@ export async function nearbyPlaces(input: {
         throw new PlacesUnavailableError(`Google Places returned ${res.status}.`);
       }
       const data = (await res.json()) as {
-        places?: { id: string; displayName?: { text?: string }; location?: { latitude: number; longitude: number }; types?: string[]; shortFormattedAddress?: string }[];
+        places?: {
+          id: string;
+          displayName?: { text?: string };
+          location?: { latitude: number; longitude: number };
+          types?: string[];
+          shortFormattedAddress?: string;
+          rating?: number;
+          userRatingCount?: number;
+          priceLevel?: string;
+          currentOpeningHours?: { openNow?: boolean };
+          photos?: { name: string; authorAttributions?: { displayName?: string }[] }[];
+        }[];
       };
       return data.places ?? [];
     }),
@@ -271,6 +300,15 @@ export async function nearbyPlaces(input: {
       kind,
       location: { lat: p.location.latitude, lng: p.location.longitude },
       address: p.shortFormattedAddress ?? null,
+      ...(details
+        ? {
+            rating: p.rating ?? null,
+            ratingCount: p.userRatingCount ?? null,
+            openNow: p.currentOpeningHours?.openNow ?? null,
+            priceLevel: p.priceLevel ? (PRICE[p.priceLevel] ?? null) : null,
+            photo: p.photos?.[0] ? { name: p.photos[0].name, attribution: p.photos[0].authorAttributions?.[0]?.displayName ?? null } : null,
+          }
+        : {}),
     });
   }
   if (nearbyCache.size > 2000) nearbyCache.clear();
