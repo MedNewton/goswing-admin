@@ -16,6 +16,7 @@ import {
   MapPinIcon,
   BuildingIcon,
   HelpIcon,
+  ShieldIcon,
 } from "@/components/icons";
 import { getClientLocale, translate } from "@/lib/i18n/client";
 import type { Locale, TranslationKey } from "@/lib/i18n";
@@ -35,8 +36,10 @@ const navigation: NavItem[] = [
   { name: "sidebar.venue", href: "/venues", icon: MapPinIcon, roles: ["admin"] },
   { name: "sidebar.orders", href: "/orders", icon: ShoppingBagIcon, roles: ["admin", "entrance_manager"] },
   { name: "sidebar.attendees", href: "/attendees", icon: UsersIcon, roles: ["admin", "entrance_manager"] },
+  { name: "sidebar.door", href: "/door", icon: ShieldIcon, roles: ["admin", "entrance_manager"] },
   { name: "sidebar.reviews", href: "/reviews", icon: StarIcon, roles: ["admin"] },
   { name: "sidebar.music", href: "/music", icon: MusicIcon },
+  { name: "sidebar.artists", href: "/artists", icon: StarIcon, roles: ["admin", "dj"] },
   { name: "sidebar.finance", href: "/finance", icon: DollarIcon, roles: ["admin", "finance_manager"] },
   { name: "sidebar.analytics", href: "/analytics", icon: ChartIcon, roles: ["admin", "finance_manager"] },
   { name: "sidebar.marketing", href: "/marketing", icon: EyeIcon, roles: ["admin"] },

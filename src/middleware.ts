@@ -21,18 +21,24 @@ const isPublicRoute = createRouteMatcher([
 const isOnboardingRoute = createRouteMatcher(["/onboarding(.*)", "/invite-pending(.*)"]);
 const isApiRoute = createRouteMatcher(["/api(.*)"]);
 
-/** Routes a DJ is allowed to access. */
+/** Routes a DJ is allowed to access (Phase 4: line-up, voting, artists). */
 const isDjAllowedRoute = createRouteMatcher([
   "/music(.*)",
+  "/artists(.*)",
+  "/events/:id/lineup(.*)",
+  "/events/:id/music(.*)",
+  "/events/:id/venue-code(.*)",
   "/settings(.*)",
   "/help(.*)",
   "/api(.*)",
   "/onboarding(.*)",
 ]);
 
-/** Routes an Entrance Manager is allowed to access. */
+/** Routes an Entrance Manager is allowed to access (Phase 4: door check-in). */
 const isEntranceManagerAllowedRoute = createRouteMatcher([
   "/orders(.*)",
+  "/door(.*)",
+  "/events/:id/door(.*)",
   "/attendees(.*)",
   "/settings(.*)",
   "/help(.*)",
