@@ -271,6 +271,10 @@ export type ApiCreateEventInput = Readonly<{
   ticketTiers?: ApiTicketTierInput[];
   tagIds?: string[];
   galleryItems?: ApiGalleryItemInput[];
+  /** Phase 4 § L.1. */
+  musicSettings?: ApiMusicSettings;
+  /** Phase 4 § L.1 (create only here; edits go through route 175). */
+  lineup?: ApiLineupInputItem[];
 }>;
 
 // ── Venues (81–89) ─────────────────────────────────────────────────────────
@@ -518,6 +522,10 @@ export type ApiSongSuggestion = Readonly<{
   artworkUrl: string | null;
   deezerLink: string | null;
   createdAt: string;
+  /** Phase 4 § L.7: how many users suggested this track (EXT route 108). */
+  suggestionCount?: number | null;
+  /** Present on the Phase 2 suggestion shape; read when the admin route has it. */
+  deezerTrackId?: string | null;
 }>;
 
 // ── Team (109–113) ─────────────────────────────────────────────────────────
@@ -663,3 +671,214 @@ export type ApiCityInfo = Readonly<{
 
 /** Generic `{ items: [...] }` envelope used by every Phase 3 list route. */
 export type ApiItems<T> = Readonly<{ items: T[] }>;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Phase 4 admin routes (172–185) — 2026-11-27-rest-api-phase-4-redesign-routes.md
+// § F, § J.1, § L.1, § L.4–L.9. Optional fields are typed loosely on purpose:
+// the routes are new, so mappers (src/lib/mappers/*) treat everything as
+// possibly null or missing.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Cursor list envelope (Phase 4 § A.4). */
+export type ApiCursorPage<T> = Readonly<{
+  items: T[];
+  nextCursor?: string | null;
+  hasMore?: boolean;
+}>;
+
+// ── Artists (§ F.1, routes 172–174) ────────────────────────────────────────
+
+export type ApiArtistKind = "dj" | "band" | "live_act" | "singer" | "other";
+
+export type ApiArtistLinks = Readonly<{
+  spotifyUrl?: string | null;
+  appleMusicUrl?: string | null;
+  soundcloudUrl?: string | null;
+  youtubeUrl?: string | null;
+  instagramHandle?: string | null;
+  websiteUrl?: string | null;
+}>;
+
+/** `ArtistCard` (§ F.1) plus the admin-only fields of route 172. */
+export type ApiAdminArtist = Readonly<{
+  id: string;
+  slug?: string | null;
+  name?: string | null;
+  kind?: string | null;
+  avatarUrl?: string | null;
+  genres?: string[] | null;
+  city?: string | null;
+  followerCount?: number | null;
+  isVerified?: boolean | null;
+  createdByOrganizerId?: string | null;
+  /** Not in the spec yet (§ N.3); read when present. */
+  isClaimed?: boolean | null;
+  claimedByUserId?: string | null;
+  links?: ApiArtistLinks | null;
+  spotifyArtistId?: string | null;
+}>;
+
+/** Body of route 173 (create) and 174 (partial update). `genres` are tag ids. */
+export type ApiArtistInput = Readonly<{
+  name?: string;
+  kind?: ApiArtistKind;
+  genres?: string[];
+  city?: string | null;
+  avatarUrl?: string | null;
+  links?: ApiArtistLinks;
+  spotifyArtistId?: string | null;
+}>;
+
+/** Route 173 response (201 created / 200 existing). */
+export type ApiArtistUpsertResult = Readonly<{
+  artistId: string;
+  created?: boolean;
+}>;
+
+// ── Line-up (§ F.5, § L.1, route 175) ──────────────────────────────────────
+
+export type ApiLineupItem = Readonly<{
+  artist?: ApiAdminArtist | null;
+  role?: string | null;
+  setStartsAt?: string | null;
+  setEndsAt?: string | null;
+  isHeadliner?: boolean | null;
+  sortOrder?: number | null;
+}>;
+
+export type ApiLineupResponse = Readonly<{ items?: ApiLineupItem[] | null }>;
+
+export type ApiLineupInputItem = Readonly<{
+  artistId: string;
+  role: string | null;
+  setStartsAt: string | null;
+  setEndsAt: string | null;
+  isHeadliner: boolean;
+}>;
+
+// ── Music settings (§ J.1 / § L.1) ─────────────────────────────────────────
+
+export type ApiMusicMode = "both" | "suggest" | "vote" | "none";
+
+export type ApiMusicSettings = Readonly<{
+  musicMode: ApiMusicMode;
+  suggestionsCloseAt: string | null;
+  suggestionsPerUser: number;
+  votingRequiresTicket: boolean;
+}>;
+
+/** Route 160 — GET /v1/events/:id/music (fallback read of music settings). */
+export type ApiEventMusicState = Readonly<{
+  musicMode?: string | null;
+  suggestions?: Readonly<{
+    closesAt?: string | null;
+    perUserLimit?: number | null;
+  }> | null;
+}>;
+
+// ── Vote lists (§ L.7, routes 176–179) ─────────────────────────────────────
+
+export type ApiVoteListStatus = "draft" | "open" | "closed";
+
+export type ApiVoteListTrack = Readonly<{
+  trackId?: string | null;
+  title?: string | null;
+  artistName?: string | null;
+  artworkUrl?: string | null;
+  voteCount?: number | null;
+  fromSuggestionId?: string | null;
+}>;
+
+export type ApiVoteList = Readonly<{
+  voteListId?: string | null;
+  /** Accepted as an alias in case the server uses `id`. */
+  id?: string | null;
+  title?: string | null;
+  status?: string | null;
+  opensAt?: string | null;
+  closesAt?: string | null;
+  votesPerUser?: number | null;
+  items?: ApiVoteListTrack[] | null;
+}>;
+
+/** Deezer track payload (Phase 2 § O.1 + Phase 4 § J.3). */
+export type ApiDeezerTrackInput = Readonly<{
+  deezerTrackId: string;
+  trackTitle: string;
+  artistName: string;
+  deezerArtistId: string | null;
+  deezerAlbumId: string | null;
+  albumTitle: string | null;
+  artworkUrl: string | null;
+  deezerLink: string | null;
+  previewUrl: string | null;
+  durationSec: number | null;
+}>;
+
+export type ApiVoteListCreateInput = Readonly<{
+  title: string;
+  votesPerUser: number;
+  trackIds?: string[];
+  fromSuggestionIds?: string[];
+  tracks?: ApiDeezerTrackInput[];
+  opensAt?: string | null;
+  closesAt?: string | null;
+}>;
+
+// ── Venue code (§ L.8, routes 180–181) ─────────────────────────────────────
+
+export type ApiVenueCode = Readonly<{
+  venueCode?: string | null;
+  rotatesAt?: string | null;
+}>;
+
+// ── Door check-in (§ L.9, routes 182–185) ──────────────────────────────────
+
+export type ApiDoorTicket = Readonly<{
+  id?: string | null;
+  ticketCode?: string | null;
+  ticketTypeName?: string | null;
+  holderName?: string | null;
+  paymentStatus?: string | null;
+  chargedPriceCents?: number | null;
+  currency?: string | null;
+  checkedInAt?: string | null;
+  paidVia?: string | null;
+}>;
+
+export type ApiDoorReservation = Readonly<{
+  id?: string | null;
+  bookingRef?: string | null;
+  ticketsTotal?: number | null;
+  ticketsCheckedIn?: number | null;
+}>;
+
+/** Route 182 response (and, possibly, route 184's). */
+export type ApiCheckinResponse = Readonly<{
+  result?: string | null;
+  ticket?: ApiDoorTicket | null;
+  reservation?: ApiDoorReservation | null;
+  checkinId?: string | null;
+}>;
+
+export type ApiCollectPaymentInput = Readonly<{
+  method: "cash" | "card_terminal";
+  amountCents: number;
+  checkInAfterPayment: boolean;
+}>;
+
+/** Route 185 item. */
+export type ApiGuest = Readonly<{
+  ticketId?: string | null;
+  id?: string | null;
+  ticketCode?: string | null;
+  holderName?: string | null;
+  ticketTypeName?: string | null;
+  paymentStatus?: string | null;
+  checkedInAt?: string | null;
+  checkinId?: string | null;
+  chargedPriceCents?: number | null;
+  currency?: string | null;
+  reservationId?: string | null;
+  bookingRef?: string | null;
+}>;

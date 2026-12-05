@@ -13,6 +13,9 @@ function mapApiSong(s: ApiSongSuggestion): Song {
     likes: 0, // no likes data in current API
     eventId: s.eventId,
     eventName: s.eventTitle,
+    suggestionCount:
+      typeof s.suggestionCount === "number" ? s.suggestionCount : undefined,
+    createdAt: s.createdAt,
   };
 }
 

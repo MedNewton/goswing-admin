@@ -8,3 +8,15 @@ export { mapTransaction, mapTransactions, computeFinanceStats, type PaymentQuery
 export { mapSong, mapSongs, type SongQueryRow } from "./music";
 export { mapPayout, mapPayouts } from "./payouts";
 export { mapPaymentMethod, mapPaymentMethods } from "./paymentMethods";
+export { mapArtist, mapArtists, mapLineup, normalizeArtistKind, ARTIST_KINDS } from "./artists";
+export {
+  mapMusicSettings,
+  mapMusicStateToSettings,
+  extractMusicSettings,
+  mapVoteList,
+  mapVoteLists,
+  mapVenueCode,
+  MUSIC_MODES,
+  DEFAULT_MUSIC_SETTINGS,
+} from "./eventMusic";
+export { mapCheckinResponse, mapDoorTicket, mapGuest, normalizePaymentStatus } from "./door";
