@@ -14,6 +14,7 @@ import type {
   ApiUploadResult,
 } from "@/lib/api/types";
 import { redirect } from "next/navigation";
+import { extractMusicSettings } from "@/lib/mappers/eventMusic";
 
 // ---------------------------------------------------------------------------
 // Zod Schema
@@ -38,6 +39,26 @@ const galleryItemSchema = z.object({
   url: z.string().url("Invalid media URL"),
   mediaType: z.enum(["image", "video"]),
   caption: z.string().max(500).optional().or(z.literal("")),
+});
+
+// Phase 4 § J.1 / § L.1 — music settings and line-up sent with the event.
+const musicSettingsSchema = z.object({
+  musicMode: z.enum(["both", "suggest", "vote", "none"]),
+  suggestionsCloseAt: z
+    .string()
+    .nullable()
+    .refine((v) => !v || !Number.isNaN(Date.parse(v)), "Invalid suggestions cut-off")
+    .transform((v) => (v ? new Date(v).toISOString() : null)),
+  suggestionsPerUser: z.coerce.number().int().min(1).max(10),
+  votingRequiresTicket: z.boolean(),
+});
+
+const lineupItemSchema = z.object({
+  artistId: z.string().min(1),
+  role: z.string().trim().max(80).nullable(),
+  setStartsAt: z.string().nullable(),
+  setEndsAt: z.string().nullable(),
+  isHeadliner: z.boolean(),
 });
 
 const createEventSchema = z.object({
@@ -76,6 +97,10 @@ const createEventSchema = z.object({
   // Contact
   contactEmail: z.string().email().optional().or(z.literal("")),
   contactPhone: z.string().optional(),
+
+  // Phase 4
+  musicSettings: musicSettingsSchema.optional(),
+  lineup: z.array(lineupItemSchema).max(50).optional(),
 }).refine(
   (data) => {
     // Validate start date/time is in the future
@@ -206,6 +231,10 @@ export async function createEventAction(
         mediaType: item.mediaType,
         caption: item.caption ?? null,
       })),
+      ...(data.musicSettings ? { musicSettings: data.musicSettings } : {}),
+      ...(data.lineup && data.lineup.length > 0
+        ? { lineup: data.lineup.map((item) => ({ ...item, role: trimToNull(item.role) })) }
+        : {}),
     };
 
     const { eventId } = await sendEventWithDateFallback<{ eventId: string }>(
@@ -300,6 +329,8 @@ const updateEventSchema = z.object({
   galleryItems: z.array(galleryItemSchema).optional().default([]),
   contactEmail: z.string().email().optional().or(z.literal("")),
   contactPhone: z.string().optional(),
+  /** Sent only when the form loaded or changed it, so unknown settings are not reset. */
+  musicSettings: musicSettingsSchema.optional(),
 });
 
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
@@ -365,6 +396,7 @@ export async function updateEventAction(
         mediaType: item.mediaType,
         caption: item.caption ?? null,
       })),
+      ...(data.musicSettings ? { musicSettings: data.musicSettings } : {}),
     };
 
     await sendEventWithDateFallback<ApiAdminEventDetail>(
@@ -468,6 +500,8 @@ export async function fetchEventForEdit(eventId: string) {
     sharingEnabled: event.sharingEnabled ?? true,
     policies: event.policies.map((p) => ({ title: p.title, description: p.description })),
     galleryItems,
+    /** Null when route 76 does not carry music settings yet. */
+    musicSettings: extractMusicSettings(detail),
   };
 }
 

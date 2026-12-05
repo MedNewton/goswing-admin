@@ -15,6 +15,8 @@ import {
   EditIcon,
   PlusIcon,
   EyeIcon,
+  MusicIcon,
+  UsersIcon,
 } from "@/components/icons";
 import { useState, useEffect, useTransition, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -35,6 +37,15 @@ import Image from "next/image";
 import type { ComponentType, SVGProps } from "react";
 import { getClientLocale, translate } from "@/lib/i18n/client";
 import type { Locale } from "@/lib/i18n";
+import { MusicSettingsFields } from "@/components/music/MusicSettingsFields";
+import {
+  LineupFields,
+  draftToLineupInput,
+  lineupDraftError,
+  type LineupDraftRow,
+} from "@/components/lineup/LineupFields";
+import { DEFAULT_MUSIC_SETTINGS } from "@/lib/mappers/eventMusic";
+import type { MusicSettings } from "@/types";
 
 // ---------------------------------------------------------------------------
 // Zod Schema (mirrors server-side for client validation)
@@ -179,6 +190,8 @@ export default function CreateEventPage() {
   const [imageError, setImageError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [musicSettings, setMusicSettings] = useState<MusicSettings>(DEFAULT_MUSIC_SETTINGS);
+  const [lineupRows, setLineupRows] = useState<LineupDraftRow[]>([]);
   const [locale, setLocale] = useState<Locale>("fr");
   const errorBannerRef = useRef<HTMLDivElement>(null);
 
@@ -303,9 +316,22 @@ export default function CreateEventPage() {
     setServerError(null);
     // Merge all tag selections into tagIds
     const allTagIds = [...selectedPartyTypeIds, ...selectedMusicStyleIds, ...selectedExtraServiceIds];
+    const lineupError = lineupDraftError(lineupRows);
+    if (lineupError) {
+      setServerError(translate(locale, lineupError));
+      return;
+    }
     startTransition(async () => {
       try {
         const result: CreateEventResult = await createEventAction({
+          musicSettings,
+          lineup: draftToLineupInput(lineupRows).map((item) => ({
+            artistId: item.artistId,
+            role: item.role ?? null,
+            setStartsAt: item.setStartsAt ?? null,
+            setEndsAt: item.setEndsAt ?? null,
+            isHeadliner: item.isHeadliner ?? false,
+          })),
           ...data,
           tagIds: allTagIds,
           approvalMode: data.approvalMode ?? "auto",
@@ -805,6 +831,32 @@ export default function CreateEventPage() {
               </select>
               <p className="mt-1.5 text-xs text-gray-500">{translate(locale, "createEvent.approvalHint")}</p>
             </div>
+          </div>
+        </div>
+
+        {/* Line-up (Phase 4 § L.1) */}
+        <div className="rounded-[2rem] border border-gray-200 bg-white p-6 shadow-lg shadow-gray-100 sm:p-8">
+          <SectionHeader
+            icon={UsersIcon}
+            eyebrow={translate(locale, "lineup.eyebrow")}
+            title={translate(locale, "lineup.title")}
+            description={translate(locale, "lineup.createDescription")}
+          />
+          <div className="mt-6">
+            <LineupFields locale={locale} rows={lineupRows} onChange={setLineupRows} />
+          </div>
+        </div>
+
+        {/* Music settings (Phase 4 § J.1) */}
+        <div className="rounded-[2rem] border border-gray-200 bg-white p-6 shadow-lg shadow-gray-100 sm:p-8">
+          <SectionHeader
+            icon={MusicIcon}
+            eyebrow={translate(locale, "musicSettings.eyebrow")}
+            title={translate(locale, "musicSettings.title")}
+            description={translate(locale, "musicSettings.description")}
+          />
+          <div className="mt-6">
+            <MusicSettingsFields locale={locale} value={musicSettings} onChange={setMusicSettings} />
           </div>
         </div>
 

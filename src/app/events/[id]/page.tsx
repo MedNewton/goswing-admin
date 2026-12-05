@@ -19,6 +19,11 @@ import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { EventActions } from "@/components/events/EventActions";
+import { eventOpsLinks } from "@/components/eventOps/EventOpsHeader";
+import { ArtistAvatar } from "@/components/artists/ArtistAvatar";
+import { VenueCodePanel } from "@/components/music/VenueCodePanel";
+import { getEventLineup } from "@/lib/data/artists";
+import { getVenueCode } from "@/lib/data/eventMusic";
 import { getEvent, getEventOverview } from "@/lib/data/events";
 import { getEventGallery } from "@/lib/data/gallery";
 import { getReviews } from "@/lib/data/reviews";
@@ -208,11 +213,20 @@ export default async function EventDetailsPage({
 
   if (!eventData || !overview) notFound();
 
-  const [orders, songs, checkins] = await Promise.all([
+  const [orders, songs, checkins, lineup, venueCodeRead] = await Promise.all([
     getOrders({ eventId: id }).catch(() => []),
     getSongSuggestions({ eventId: id }).catch(() => []),
     getAttendees({ eventId: id }).catch(() => []),
+    getEventLineup(id).catch(() => null),
+    getVenueCode(id).then(
+      (code) => ({ code, error: null as string | null }),
+      (error: unknown) => ({
+        code: null,
+        error: error instanceof Error ? error.message : t(locale, "apiError.generic"),
+      }),
+    ),
   ]);
+  const opsLinks = eventOpsLinks(id, "admin").filter((link) => link.key !== "overview");
 
   const totalTicketRevenue = overview.ticketSalesBreakdown.reduce(
     (sum, tier) => sum + tier.revenue,
@@ -263,6 +277,17 @@ export default async function EventDetailsPage({
                 {t(locale, "eventOverview.viewAsGuest")}
               </Button>
             </Link>
+            {opsLinks.map((link) => {
+              const Icon = link.icon;
+              return (
+                <Link key={link.key} href={link.url}>
+                  <Button variant="outline" size="sm">
+                    <Icon className="mr-1.5 h-4 w-4" />
+                    {t(locale, link.label)}
+                  </Button>
+                </Link>
+              );
+            })}
             <EventActions eventId={id} />
           </div>
         </div>
@@ -915,6 +940,65 @@ export default async function EventDetailsPage({
 
             {/* Sidebar */}
             <div className="space-y-6">
+              {/* Line-up (Phase 4 § F.5) */}
+              <div className="rounded-[2rem] border border-gray-200 bg-white p-6 shadow-lg shadow-gray-100">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-violet-700">
+                    <UsersIcon className="h-5 w-5" />
+                    <h3 className="text-sm font-semibold uppercase tracking-[0.18em]">
+                      {t(locale, "lineup.title")}
+                    </h3>
+                  </div>
+                  <Link
+                    href={`/events/${id}/lineup`}
+                    className="inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-900"
+                  >
+                    {t(locale, "common.edit")}
+                    <ChevronRightIcon className="h-4 w-4" />
+                  </Link>
+                </div>
+                {lineup === null ? (
+                  <p className="mt-4 text-sm text-gray-500">{t(locale, "lineup.loadErrorShort")}</p>
+                ) : lineup.length === 0 ? (
+                  <p className="mt-4 text-sm text-gray-500">{t(locale, "lineup.emptyShort")}</p>
+                ) : (
+                  <ul className="mt-4 space-y-3">
+                    {lineup.map((entry) => (
+                      <li key={entry.artist.id} className="flex items-center gap-3">
+                        <ArtistAvatar artist={entry.artist} size={36} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-gray-900">
+                            {entry.artist.name}
+                            {entry.isHeadliner && (
+                              <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800">
+                                {t(locale, "lineup.headliner")}
+                              </span>
+                            )}
+                          </p>
+                          <p className="truncate text-xs text-gray-500">
+                            {[entry.role, entry.setStartsAt ? `${formatTime(entry.setStartsAt)}${entry.setEndsAt ? ` – ${formatTime(entry.setEndsAt)}` : ""}` : null]
+                              .filter(Boolean)
+                              .join(" • ")}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {/* Venue code for live voting (Phase 4 § L.8) */}
+              <div className="rounded-[2rem] border border-gray-200 bg-white p-6 shadow-lg shadow-gray-100">
+                <div className="flex items-center gap-2 text-emerald-700">
+                  <MusicIcon className="h-5 w-5" />
+                  <h3 className="text-sm font-semibold uppercase tracking-[0.18em]">
+                    {t(locale, "venueCode.title")}
+                  </h3>
+                </div>
+                <p className="mb-4 mt-2 text-sm text-gray-500">{t(locale, "venueCode.description")}</p>
+                <VenueCodePanel eventId={id} initial={venueCodeRead.code} initialError={venueCodeRead.error} />
+              </div>
+
               {/* Total Tickets Sold */}
               <div className="rounded-[2rem] border border-gray-200 bg-white p-6 shadow-lg shadow-gray-100">
                 <div className="flex items-center gap-2 text-sky-700">

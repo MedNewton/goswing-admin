@@ -11,6 +11,7 @@ import {
   SettingsIcon,
   StarIcon,
   UsersIcon,
+  MusicIcon,
 } from "@/components/icons";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -47,6 +48,10 @@ import { formatMoney } from "@/lib/utils/format";
 import Image from "next/image";
 import { getClientLocale, translate } from "@/lib/i18n/client";
 import type { Locale } from "@/lib/i18n";
+import Link from "next/link";
+import { MusicSettingsFields } from "@/components/music/MusicSettingsFields";
+import { DEFAULT_MUSIC_SETTINGS } from "@/lib/mappers/eventMusic";
+import type { MusicSettings } from "@/types";
 
 // ---------------------------------------------------------------------------
 // Zod Schema
@@ -172,6 +177,9 @@ export default function EditEventPage({
   const [loading, setLoading] = useState(true);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [musicSettings, setMusicSettings] = useState<MusicSettings>(DEFAULT_MUSIC_SETTINGS);
+  /** Only send musicSettings when they were loaded or changed (never reset blindly). */
+  const [musicSettingsKnown, setMusicSettingsKnown] = useState(false);
   const errorBannerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -294,6 +302,11 @@ export default function EditEventPage({
           setImagePreview(eventData.heroImageUrl);
         }
 
+        if (eventData.musicSettings) {
+          setMusicSettings(eventData.musicSettings);
+          setMusicSettingsKnown(true);
+        }
+
         if (eventData.galleryItems) {
           setGalleryItems(
             eventData.galleryItems.map((g) => ({
@@ -382,6 +395,7 @@ export default function EditEventPage({
             free_for_ladies: t.free_for_ladies ?? false,
           })),
           galleryItems,
+          ...(musicSettingsKnown ? { musicSettings } : {}),
         });
 
         if (result.success) {
@@ -895,6 +909,39 @@ export default function EditEventPage({
             </div>
           </Card>
         </div>
+
+        {/* Music settings + line-up link (Phase 4 § J.1 / § L.5) */}
+        <Card className="rounded-[2rem] border border-gray-200/80 bg-gradient-to-br from-white via-white to-violet-50/40 shadow-lg shadow-gray-100">
+          <SectionHeader
+            icon={MusicIcon}
+            eyebrow={translate(locale, "musicSettings.eyebrow")}
+            title={translate(locale, "musicSettings.title")}
+            description={translate(locale, "musicSettings.description")}
+          />
+          {!musicSettingsKnown && (
+            <p className="mt-4 rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-800">
+              {translate(locale, "musicSettings.editNotLoaded")}
+            </p>
+          )}
+          <div className="mt-6">
+            <MusicSettingsFields
+              locale={locale}
+              value={musicSettings}
+              onChange={(next) => {
+                setMusicSettings(next);
+                setMusicSettingsKnown(true);
+              }}
+            />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-3 text-sm">
+            <Link href={`/events/${eventId}/lineup`} className="font-medium text-gray-700 underline-offset-2 hover:underline">
+              {translate(locale, "editEvent.editLineup")}
+            </Link>
+            <Link href={`/events/${eventId}/music`} className="font-medium text-gray-700 underline-offset-2 hover:underline">
+              {translate(locale, "editEvent.manageVoting")}
+            </Link>
+          </div>
+        </Card>
 
         {/* Policies */}
         <Card className="rounded-[2rem] border border-gray-200/80 bg-gradient-to-br from-white via-white to-slate-50 shadow-lg shadow-gray-100">
