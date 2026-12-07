@@ -118,7 +118,7 @@ export function HostingRequestList({ requests, timeZone }: { requests: HostingRe
             <div className="flex flex-col gap-3">
               <Checkbox checked={opts.useVenueDoorTeam} onChange={(v) => setOpts({ ...opts, useVenueDoorTeam: v })} label={t("hostOptDoor")} />
               <Checkbox checked={opts.showOnVenuePage} onChange={(v) => setOpts({ ...opts, showOnVenuePage: v })} label={t("hostOptShow")} />
-              <Checkbox checked={opts.shareRevenue} onChange={(v) => setOpts({ ...opts, shareRevenue: v })} label={t("hostOptShare")} />
+              <Checkbox checked={false} disabled onChange={() => undefined} label={t("hostOptShare")} description={t("comingSoon")} />
             </div>
             <Textarea label={t("hostMessage")} optional={c("optional")} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
           </>
