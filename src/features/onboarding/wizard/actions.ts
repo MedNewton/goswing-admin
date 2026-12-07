@@ -113,7 +113,7 @@ function handle(v: string): string | null {
   if (/^(https?:\/\/|www\.)|\.(com|net|fr)\//i.test(s)) {
     try {
       const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
-      s = u.pathname.split("/").filter(Boolean)[0] ?? "";
+      s = u.pathname.split("/").find(Boolean) ?? "";
     } catch {
       // keep as typed
     }

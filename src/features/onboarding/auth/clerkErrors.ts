@@ -51,12 +51,14 @@ export function clerkErrorKey(err: unknown): AuthErrorKey {
   if (isClerkAPIResponseError(err)) {
     for (const e of err.errors) {
       const key = BY_CODE[e.code];
+      const meta = e.meta as { paramName?: unknown } | undefined;
+      const param = typeof meta?.paramName === "string" ? meta.paramName : "";
       if (key) {
         // A bad email format and a bad password format share one code.
-        if (key === "errInvalidEmail" && e.meta?.paramName && !/email|identifier/i.test(e.meta.paramName)) return "errWeakPassword";
+        if (key === "errInvalidEmail" && param && !/email|identifier/i.test(param)) return "errWeakPassword";
         return key;
       }
-      if (/password/i.test(e.meta?.paramName ?? "")) return "errWeakPassword";
+      if (/password/i.test(param)) return "errWeakPassword";
     }
     if (err.status === 429) return "errTooMany";
     return "errGeneric";
