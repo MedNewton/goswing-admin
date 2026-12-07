@@ -37,18 +37,11 @@ export default async function LegalPage({ params }: Props) {
   const docs = allLegalDocs();
   const arts = body.arts.map((a, i) => ({ ...a, id: `art-${i + 1}` }));
   const v = configKey ? config?.legal?.[configKey] : undefined;
-  const mark = (s: string) => <mark className="rounded bg-[#FFF1A8] px-1 py-px text-ink">{s}</mark>;
   const versionLine = v ? (
     <>
       {t("version", { version: v.version })} — {t("effective", { date: formatDate(v.effectiveAt, "full", locale) })}
     </>
-  ) : (
-    <>
-      {t("version", { version: "" })}
-      {mark("[[VERSION]]")} — {t("effective", { date: "" })}
-      {mark("[[DATE]]")}
-    </>
-  );
+  ) : null;
 
   return (
     <section className="mx-auto flex max-w-[1280px] flex-col gap-6 px-4 pb-20 pt-6 sm:px-8 sm:pt-8">
@@ -88,7 +81,7 @@ export default async function LegalPage({ params }: Props) {
           ) : null}
           <h1 className="m-0 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] text-balance sm:text-[38px] lg:text-[44px]">{body.label}</h1>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm text-muted">{versionLine}</span>
+            {versionLine ? <span className="text-sm text-muted">{versionLine}</span> : <span />}
             <PrintButton label={t("print")} />
           </div>
 
@@ -103,12 +96,14 @@ export default async function LegalPage({ params }: Props) {
           {doc.slug === "report" ? <ReportForm /> : null}
 
           <div className="mt-2 rounded-[18px] bg-bg px-[18px] py-4 text-sm leading-relaxed text-muted">{t("questions", { email: CONTACT.support })}</div>
-          <details className="print:hidden">
-            <summary className="cursor-pointer py-1.5 text-[13px] font-extrabold text-brand-ink underline">{t("history")}</summary>
-            <div className="mt-2 rounded-[14px] border border-line-soft px-4 py-3 text-[13px] text-muted">
-              {versionLine} · {t("firstVersion")}
-            </div>
-          </details>
+          {versionLine ? (
+            <details className="print:hidden">
+              <summary className="cursor-pointer py-1.5 text-[13px] font-extrabold text-brand-ink underline">{t("history")}</summary>
+              <div className="mt-2 rounded-[14px] border border-line-soft px-4 py-3 text-[13px] text-muted">
+                {versionLine} · {t("firstVersion")}
+              </div>
+            </details>
+          ) : null}
         </article>
       </div>
     </section>
