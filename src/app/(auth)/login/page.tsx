@@ -1,7 +1,12 @@
-export default async function Page() {
-  return (
-    <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-8">
-      <h1 className="m-0 text-4xl font-extrabold tracking-[-0.03em]">Log in</h1>
-    </div>
-  );
+import type { Metadata } from "next";
+import { getT } from "@/i18n/server";
+import { AuthPage } from "@/features/onboarding/auth/AuthPage";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT("auth");
+  return { title: t("metaLogin") };
+}
+
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return <AuthPage mode="login" searchParams={searchParams} />;
 }
