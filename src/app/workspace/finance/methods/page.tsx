@@ -1,11 +1,15 @@
+import type { Metadata } from "next";
 import { requireWorkspace } from "@/workspace/guards";
-import { Page, PageHeader } from "@/ui/Page";
+import { ComingSoonPayments } from "@/workspace/states";
+import { getT } from "@/i18n/server";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT("wsFinance");
+  return { title: t("methodsTitle") };
+}
 
 export default async function WorkspacePage() {
-  const ws = await requireWorkspace();
-  return (
-    <Page>
-      <PageHeader title="Payment & payout methods" sub={ws.partner.name} />
-    </Page>
-  );
+  await requireWorkspace();
+  const t = await getT("wsFinance");
+  return <ComingSoonPayments title={t("methodsTitle")} sub={t("methodsSub")} />;
 }
