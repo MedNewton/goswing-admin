@@ -1,9 +1,49 @@
-export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
+import type { Metadata } from "next";
+import { notFound, permanentRedirect } from "next/navigation";
+import { getLocale, getT } from "@/i18n/server";
+import { SITE_URL } from "@/features/discovery/config";
+import { getVenue, resolveSlug } from "@/features/discovery/data";
+import { venueLine, type ExploreT } from "@/features/discovery/format";
+import { isUuid } from "@/features/discovery/map";
+import { LoadError } from "@/features/discovery/pages/LoadError";
+import { VENUE_TABS, VenuePage, venueMetaDescription, type VenueTab } from "@/features/discovery/pages/VenuePage";
+import type { SearchParams } from "@/features/discovery/urls";
+
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
+
+async function load(param: string) {
+  const ref = await resolveSlug("venue", param);
+  if (!ref) return { ref: null, res: null };
+  return { ref, res: await getVenue(ref.id) };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  void slug;
-  return (
-    <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-8">
-      <h1 className="m-0 text-4xl font-extrabold tracking-[-0.03em]">Venue</h1>
-    </div>
-  );
+  const { res } = await load(slug);
+  if (res?.status !== "ok") return {};
+  const v = res.data.venue;
+  const [locale, t, te] = await Promise.all([getLocale(), getT("venuePage"), getT("explore")]);
+  const description = venueMetaDescription(v, t, venueLine(v, locale, te as unknown as ExploreT));
+  const url = `${SITE_URL}/venues/${encodeURIComponent(v.slug ?? v.id)}`;
+  return {
+    title: v.name,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: "website", title: v.name, description, url, siteName: "GooSwing", images: v.coverImageUrl ? [{ url: v.coverImageUrl }] : undefined },
+  };
+}
+
+export default async function Page({ params, searchParams }: Props) {
+  const [{ slug }, sp] = await Promise.all([params, searchParams]);
+  const { ref, res } = await load(slug);
+  if (!ref || !res || res.status === "notFound" || (res.status !== "ok" && !isUuid(ref.id))) notFound();
+  if (!ref.isCurrent && ref.slug) permanentRedirect(`/venues/${encodeURIComponent(ref.slug)}`);
+  if (res.status !== "ok") {
+    const t = await getT("venuePage");
+    return <LoadError backHref="/venues" backLabel={t("backToVenues")} />;
+  }
+  const v = res.data.venue;
+  const rawTab = typeof sp.tab === "string" ? sp.tab : "events";
+  const tab: VenueTab = (VENUE_TABS as string[]).includes(rawTab) ? (rawTab as VenueTab) : "events";
+  return <VenuePage data={res.data} tab={tab} path={`/venues/${encodeURIComponent(v.slug ?? v.id)}`} />;
 }
