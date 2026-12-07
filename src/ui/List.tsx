@@ -27,7 +27,7 @@ export function DataList<R>({ rows, columns, rowKey, rowHref, empty, caption }: 
           {rows.map((r) => {
             const href = rowHref?.(r);
             return (
-              <tr key={rowKey(r)} className={cn("group", href && "cursor-pointer")}>
+              <tr key={rowKey(r)} className={cn("group", href && "relative cursor-pointer [transform:translateZ(0)]")}>
                 {columns.map((c, i) => (
                   <td key={c.key} className={cn("border-b border-line-soft px-3 py-3.5 align-middle text-ink group-hover:bg-bg/60", c.hideOnMobile && "max-md:hidden", c.align === "right" && "text-right", c.className)}>
                     {href && i === 0 ? (
