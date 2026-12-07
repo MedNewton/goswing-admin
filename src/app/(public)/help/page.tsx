@@ -1,7 +1,13 @@
-export default async function Page() {
-  return (
-    <div className="mx-auto max-w-[1200px] px-4 py-16 sm:px-8">
-      <h1 className="m-0 text-4xl font-extrabold tracking-[-0.03em]">Help</h1>
-    </div>
-  );
+import type { Metadata } from "next";
+import { HelpCenter } from "@/features/site/help/HelpCenter";
+import { getT } from "@/i18n/server";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT("help");
+  return { title: t("metaTitle"), description: t("metaDescription"), alternates: { canonical: "/help" } };
+}
+
+/** Help center (design web-help). Contact form = route 226. */
+export default function HelpPage() {
+  return <HelpCenter />;
 }
