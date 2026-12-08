@@ -5,6 +5,7 @@
 import "./src/env.js";
 
 /** Old admin and discover URLs → their place in the new site (bookmarks, emails, old links). */
+/** @type {Array<[string, string]>} */
 const LEGACY_REDIRECTS = [
   ["/overview", "/workspace"],
   ["/orders", "/workspace/bookings"],
