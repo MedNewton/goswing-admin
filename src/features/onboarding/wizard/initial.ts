@@ -14,8 +14,9 @@ const s = (v: string | null | undefined) => (typeof v === "string" ? v : "");
  * there is one, else a prefill from the user's profile and, on older servers,
  * the organizer/venue already attached to the account.
  */
-export function initialWizardState({ raw, isNew, locale, loginEmail, clerkName }: { raw: RawOnboarding | null; isNew: boolean; locale: Locale; loginEmail: string; clerkName: string }): WizardState {
+export function initialWizardState({ raw, isNew, locale, loginEmail, clerkName, kind }: { raw: RawOnboarding | null; isNew: boolean; locale: Locale; loginEmail: string; clerkName: string; kind?: "venue" | "organizer" }): WizardState {
   const base = defaultState(raw?.personal?.language === "en" || raw?.personal?.language === "fr" ? raw.personal.language : locale);
+  if (kind) base.kind = kind;
   if (raw?.draft?.data) return restoreState(raw.draft.data, base);
 
   const p = raw?.personal;

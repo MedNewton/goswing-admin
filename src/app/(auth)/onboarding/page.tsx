@@ -34,7 +34,9 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
   const [raw, tags, platform, locale] = await Promise.all([loadOnboarding(), loadMusicTags(), getPlatformBits(), getLocale()]);
   const loginEmail = user?.emailAddresses.find((e) => e.id === user.primaryEmailAddressId)?.emailAddress ?? ws?.user.email ?? "";
-  const initial = initialWizardState({ raw, isNew, locale, loginEmail, clerkName: user?.fullName ?? ws?.user.displayName ?? "" });
+  const typeParam = firstParam(sp.type);
+  const kind = typeParam === "venue" || typeParam === "organizer" ? typeParam : undefined;
+  const initial = initialWizardState({ raw, isNew, locale, loginEmail, clerkName: user?.fullName ?? ws?.user.displayName ?? "", kind });
 
   return (
     <Wizard

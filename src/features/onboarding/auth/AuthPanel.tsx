@@ -22,7 +22,7 @@ type SecondStrategy = "email_code" | "phone_code" | "totp";
  * Google + Apple OAuth, email + password, email code, password reset by code,
  * optional second factor, and the legal consent of the sign-up.
  */
-export function AuthPanel({ initialMode, redirectUrl }: { initialMode: "login" | "signup"; redirectUrl: string | null }) {
+export function AuthPanel({ initialMode, redirectUrl, initialEmail = "", partnerType = null }: { initialMode: "login" | "signup"; redirectUrl: string | null; initialEmail?: string; partnerType?: "venue" | "organizer" | null }) {
   const t = useT("auth");
   const router = useRouter();
   const { isLoaded: inLoaded, signIn, setActive } = useSignIn();
@@ -35,7 +35,7 @@ export function AuthPanel({ initialMode, redirectUrl }: { initialMode: "login" |
   const [resetStep, setResetStep] = useState(false); // forgot: code + new password
   const [ghostReset, setGhostReset] = useState(false); // no account: keep the answer neutral
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [consent, setConsent] = useState(false);
@@ -46,7 +46,7 @@ export function AuthPanel({ initialMode, redirectUrl }: { initialMode: "login" |
   const [resent, setResent] = useState(false);
 
   const loginTarget = redirectUrl ?? "/workspace";
-  const signupTarget = redirectUrl ?? "/onboarding";
+  const signupTarget = redirectUrl ?? (partnerType ? `/onboarding?type=${partnerType}` : "/onboarding");
 
   // An OAuth sign-up that still needs the legal consent comes back here (continueSignUpUrl).
   useEffect(() => {
