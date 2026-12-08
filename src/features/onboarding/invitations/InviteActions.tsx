@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/i18n/client";
 import { Button } from "@/ui/Button";
@@ -26,6 +26,7 @@ export function InviteActions({ token, partnerName, acceptLabel, afterDecline = 
   const router = useRouter();
   const [busy, setBusy] = useState<"accept" | "decline" | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const closeConfirm = useCallback(() => setConfirm(false), []);
 
   async function accept() {
     setBusy("accept");
@@ -67,7 +68,7 @@ export function InviteActions({ token, partnerName, acceptLabel, afterDecline = 
       </div>
       <Modal
         open={confirm}
-        onClose={() => setConfirm(false)}
+        onClose={closeConfirm}
         title={t("decline")}
         size="sm"
         tone="danger"
