@@ -3,11 +3,14 @@ import type {
   EventDetail,
   EventListItem,
   EventOverview,
+  EventSeries,
   EventStatus,
   MusicSettingsFull,
   PriceOption,
   RefundPolicy,
   RepeatFreq,
+  SeriesOccurrence,
+  SeriesResult,
   StaffEntry,
   Tier,
   TierKind,
@@ -80,7 +83,7 @@ function seriesOf(r: Raw): EventListItem["series"] {
   const s = obj(r.series) ?? obj(r.recurrence);
   const freq = oneOf(s?.freq, FREQS);
   if (!s || !freq) return null;
-  return { freq, nextOccurrenceStartsAt: str(s.nextOccurrenceStartsAt) };
+  return { freq, seriesId: str(s.seriesId), nextOccurrenceStartsAt: str(s.nextOccurrenceStartsAt) };
 }
 
 export function normalizeListItem(raw: unknown): EventListItem {
@@ -181,6 +184,7 @@ export function normalizeTier(raw: unknown): Tier {
     duo: priceOpt(r.duo),
     revenueCents: num(r.revenueCents),
     isOnSale: bool(r.isOnSale),
+    seriesTierKey: str(r.seriesTierKey),
   };
 }
 
@@ -223,7 +227,7 @@ export function normalizeDetail(raw: unknown): EventDetail {
   const minAge = num(e.minAge);
   return {
     ...base,
-    series: base.series ?? (recFreq ? { freq: recFreq, nextOccurrenceStartsAt: str(rec?.nextOccurrenceStartsAt) } : null),
+    series: base.series ?? (recFreq ? { freq: recFreq, seriesId: str(rec?.seriesId), nextOccurrenceStartsAt: str(rec?.nextOccurrenceStartsAt) } : null),
     description: str(e.description),
     shortDescription: str(e.shortDescription),
     dressCode: str(e.dressCode),
@@ -322,5 +326,61 @@ export function normalizeOverview(raw: unknown): EventOverview {
         revenueCents: num(x.revenueCents),
       };
     }),
+  };
+}
+
+/** Route 271 → EventSeries. `null` when the answer has no usable frequency. */
+export function normalizeSeries(raw: unknown, fallbackId: string): EventSeries | null {
+  const r = obj(raw) ?? {};
+  const s = obj(r.series) ?? r;
+  const freq = oneOf(s.freq, FREQS);
+  if (!freq) return null;
+  const occurrences = arr(s.occurrences)
+    .map((x): SeriesOccurrence | null => {
+      const o = obj(x);
+      const eventId = str(o?.eventId) ?? str(o?.id);
+      const startsAt = str(o?.startsAt);
+      if (!o || !eventId || !startsAt) return null;
+      const status = normStatus(o.status);
+      return {
+        eventId,
+        index: num(o.index),
+        startsAt,
+        status,
+        displayStatus:
+          oneOf(o.displayStatus, DISPLAY) ??
+          deriveDisplayStatus({ status, startsAt, endsAt: str(o.endsAt), venueApprovalStatus: "not_needed", salesPaused: null, isSoldOut: null, hasPlace: true, hostPartnerType: null }),
+        ticketsSold: num(o.ticketsSold),
+      };
+    })
+    .filter((x): x is SeriesOccurrence => x !== null)
+    .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
+  const until = str(s.until);
+  return {
+    seriesId: str(s.seriesId) ?? fallbackId,
+    freq,
+    until: until && /^\d{4}-\d{2}-\d{2}/.test(until) ? until.slice(0, 10) : null,
+    isStopped: bool(s.isStopped) ?? false,
+    generatedUntil: str(s.generatedUntil),
+    occurrences,
+  };
+}
+
+/** Route 272 `{updated, skipped, deleted}` or route 273 `{deletedEventIds, keptEventIds}` → SeriesResult. */
+export function normalizeSeriesResult(raw: unknown): SeriesResult {
+  const r = obj(raw) ?? {};
+  const skipped = arr(r.skipped)
+    .map((x) => {
+      if (typeof x === "string") return { eventId: x, reason: "" };
+      const o = obj(x);
+      const eventId = str(o?.eventId);
+      return eventId ? { eventId, reason: str(o?.reason) ?? str(o?.code) ?? "" } : null;
+    })
+    .filter((x): x is { eventId: string; reason: string } => x !== null);
+  return {
+    updated: strs(r.updated),
+    skipped,
+    deleted: [...strs(r.deleted), ...strs(r.deletedEventIds)],
+    kept: [...strs(r.kept), ...strs(r.keptEventIds)],
   };
 }

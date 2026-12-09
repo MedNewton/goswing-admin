@@ -11,8 +11,9 @@ import { EventActionsMenu } from "../menu/EventActionsMenu";
 import { ViewAsGuestButton } from "../menu/ViewAsGuestButton";
 import { FREQ_KEY, STATUS_PILL, eventCapabilities } from "../status";
 import { isoToZonedTime } from "../time";
-import type { EventDetail, EventOverview, Tier } from "../types";
+import type { EventDetail, EventOverview, EventSeries, Tier } from "../types";
 import { Bar, KV, coverStyle } from "../ui";
+import { SeriesCard } from "./SeriesCard";
 
 type Props = {
   e: EventDetail;
@@ -25,6 +26,10 @@ type Props = {
   tz: string;
   partner: { id: string; name: string; partnerType: "venue" | "organizer" };
   now: number;
+  /** Route 271 answer, `null` for one-off events or when it can't be read. */
+  series: EventSeries | null;
+  /** Owner or admin of the host (routes 272 / 273). */
+  canManageSeries: boolean;
 };
 
 const REFUND_KEY = { goswing_standard: "refundStandard", none: "refundNone", until_48h: "refund48", custom: "refundCustom" } as const;
@@ -40,7 +45,7 @@ function tierPrice(tier: Tier, locale: Locale, t: T<"wsEvents">) {
   return formatMoney(tier.salePriceCents ?? tier.priceCents, tier.currency, locale);
 }
 
-export function EventView({ e, overview, bookings, songs, t, tf, locale, tz, partner, now }: Props) {
+export function EventView({ e, overview, bookings, songs, t, tf, locale, tz, partner, now, series, canManageSeries }: Props) {
   const ov = overview.status === "ok" ? overview.data : null;
   const pill = STATUS_PILL[e.displayStatus];
   const can = eventCapabilities(e);
@@ -204,6 +209,8 @@ export function EventView({ e, overview, bookings, songs, t, tf, locale, tz, par
               </div>
             ) : null}
           </Card>
+
+          {series ? <SeriesCard series={series} currentId={e.id} canManage={canManageSeries && !guest && e.canEdit} tz={tz} /> : null}
 
           {!guest && bookings ? (
             <Card>

@@ -56,7 +56,7 @@ export type EventListItem = {
   isGuestEvent: boolean;
   canEdit: boolean;
   organizerName: string | null;
-  series: { freq: RepeatFreq; nextOccurrenceStartsAt: string | null } | null;
+  series: { freq: RepeatFreq; seriesId: string | null; nextOccurrenceStartsAt: string | null } | null;
   slug: string | null;
   artistNames: string[];
 };
@@ -96,6 +96,8 @@ export type Tier = {
   duo: PriceOption | null;
   revenueCents: number | null;
   isOnSale: boolean | null;
+  /** Read-only: same value on matching tiers of every date of a series (§ G.16). */
+  seriesTierKey: string | null;
 };
 
 export type StaffEntry = { memberId: string; displayName: string; avatarUrl: string | null; role: "entry" | "music" };
@@ -179,3 +181,31 @@ export type EventOverview = {
 
 /** Server action result. `code: "missing"` = the route is not deployed yet. */
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; code: string; message: string; details?: unknown };
+
+/** Route 271 (§ G.16a). */
+export type SeriesOccurrence = {
+  eventId: string;
+  index: number | null;
+  startsAt: string;
+  status: EventStatus;
+  displayStatus: DisplayStatus;
+  ticketsSold: number | null;
+};
+
+export type EventSeries = {
+  seriesId: string;
+  freq: RepeatFreq;
+  /** `YYYY-MM-DD`, venue local, inclusive. `null` = keeps repeating. */
+  until: string | null;
+  isStopped: boolean;
+  generatedUntil: string | null;
+  occurrences: SeriesOccurrence[];
+};
+
+/** Routes 272 / 273, per-date results. `kept` = dates left in place because they have bookings. */
+export type SeriesResult = {
+  updated: string[];
+  skipped: { eventId: string; reason: string }[];
+  deleted: string[];
+  kept: string[];
+};

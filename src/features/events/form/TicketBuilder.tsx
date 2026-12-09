@@ -85,7 +85,7 @@ export function TicketBuilder({ f, set, kinds, currency, days, isEdit, showError
     setPicker(false);
   };
   const duplicate = (t: TierDraft) => {
-    const copy: TierDraft = { ...t, key: newKey(), id: null, soldCount: 0, name: tf("tCopyName", { name: t.name }), waves: t.waves.map((w) => ({ ...w, id: null, soldCount: 0, status: null })) };
+    const copy: TierDraft = { ...t, key: newKey(), id: null, seriesTierKey: null, soldCount: 0, name: tf("tCopyName", { name: t.name }), waves: t.waves.map((w) => ({ ...w, id: null, soldCount: 0, status: null })) };
     const i = f.tiers.findIndex((x) => x.key === t.key);
     const next = f.tiers.slice();
     next.splice(i + 1, 0, copy);

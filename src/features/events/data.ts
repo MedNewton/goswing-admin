@@ -1,8 +1,8 @@
 import "server-only";
 
 import { adminApiCall, attempt, type Attempt } from "@/lib/api/client";
-import { normalizeDetail, normalizeListItem, normalizeOverview } from "./normalize";
-import type { EventDetail, EventListItem, EventOverview } from "./types";
+import { normalizeDetail, normalizeListItem, normalizeOverview, normalizeSeries } from "./normalize";
+import type { EventDetail, EventListItem, EventOverview, EventSeries } from "./types";
 
 type Items = { items?: unknown[]; counts?: Record<string, number> };
 
@@ -68,6 +68,14 @@ export async function loadEvent(id: string): Promise<Attempt<EventDetail>> {
   const r = await attempt(() => adminApiCall<unknown>(`/v1/admin/events/${encodeURIComponent(id)}`));
   if (r.status !== "ok") return r;
   return { status: "ok", data: normalizeDetail(r.data) };
+}
+
+/** Route 271: the series an occurrence belongs to (§ G.16a). An unreadable answer counts as `missing`. */
+export async function loadSeries(seriesId: string): Promise<Attempt<EventSeries>> {
+  const r = await attempt(() => adminApiCall<unknown>(`/v1/admin/event-series/${encodeURIComponent(seriesId)}`));
+  if (r.status !== "ok") return r;
+  const series = normalizeSeries(r.data, seriesId);
+  return series ? { status: "ok", data: series } : { status: "missing" };
 }
 
 /** Route 77. */

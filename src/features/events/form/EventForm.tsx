@@ -7,11 +7,12 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useLocale, useT } from "@/i18n/client";
 import { formatDate } from "@/i18n/format";
 import { Avatar, Button, Checkbox, Chip, ChoiceCards, Input, Modal, Notice, Segmented, Select, Textarea, Toggle, cn, useToast } from "@/ui";
-import { createTagAction, previewPushAction, saveEventAction } from "../actions";
+import { createTagAction, previewPushAction, saveEventAction, updateSeriesAction } from "../actions";
 import type { FormOptions, TagOption } from "../formData";
-import { ORGANIZER_KINDS, SECTION_OF, VENUE_KINDS, eventBody, formIssues, tierErrors, type FormIssue, type FormState } from "../formModel";
+import { ORGANIZER_KINDS, SECTION_OF, VENUE_KINDS, eventBody, formIssues, seriesFields, tierErrors, type FormIssue, type FormState } from "../formModel";
 import { DuplicatePastButton } from "../menu/DuplicatePastButton";
 import type { DuplicateChoice } from "../menu/DuplicateModal";
+import { seriesErrorKey, seriesSummary } from "../seriesText";
 import { dateOnly, eventDays, nextOccurrences, zonedInputToIso } from "../time";
 import type { EventStatus } from "../types";
 import { GroupLabel, Panel, Section } from "./bits";
@@ -30,6 +31,8 @@ type Props = {
   approved: boolean;
   duplicateChoices: DuplicateChoice[] | null;
   notice: "duplicate" | null;
+  /** Edit of a series date by an owner or admin: offers "This and all future dates" (route 272). */
+  series?: { seriesId: string } | null;
 };
 
 const SECTIONS = ["hosting", "media", "details", "date", "tickets", "music", "team", "publishing"] as const;
@@ -60,8 +63,9 @@ const TAG_GROUPS = [
   ["extra_service", "tagsExtras"],
 ] as const;
 
-export function EventForm({ mode, eventId, initial, partner, options, status, slug, approved, duplicateChoices, notice }: Props) {
+export function EventForm({ mode, eventId, initial, partner, options, status, slug, approved, duplicateChoices, notice, series = null }: Props) {
   const tf = useT("wsEventForm");
+  const te = useT("wsEvents");
   const locale = useLocale();
   const toast = useToast();
   const router = useRouter();
@@ -73,6 +77,7 @@ export function EventForm({ mode, eventId, initial, partner, options, status, sl
   const [notify, setNotify] = useState(initial.notifyFollowers);
   const [pending, start] = useTransition();
   const [pushing, startPush] = useTransition();
+  const [scope, setScope] = useState<"this" | "future">("this");
   const set = (patch: Partial<FormState>) => {
     setF((prev) => ({ ...prev, ...patch }));
     setDirty(true);
@@ -89,6 +94,8 @@ export function EventForm({ mode, eventId, initial, partner, options, status, sl
   const badTiers = f.tiers.filter((t) => tierErrors(t).length > 0).length;
   const has = (i: FormIssue) => showErrors && publishIssues.includes(i);
   const publishMode = f.publishMode === "draft" ? "published" : f.publishMode;
+  const seriesMode = mode === "edit" && !!series && !!eventId && scope === "future";
+  const tiersLinked = f.tiers.every((t) => !t.id || t.seriesTierKey);
 
   useEffect(() => {
     if (!dirty) return;
@@ -128,6 +135,30 @@ export function EventForm({ mode, eventId, initial, partner, options, status, sl
       if (r.data.degraded) toast(tf("degradedNote"), "danger");
       if (r.data.occurrences > 1) toast(tf("seriesCreated", { count: r.data.occurrences }), "success");
       router.push(`/workspace/events/${r.data.eventId}`);
+      router.refresh();
+    });
+  };
+
+  /** "This and all future dates": route 272 from this date, with the per-date result as a toast. */
+  const saveSeries = () => {
+    if (!series || !eventId) return;
+    if (draftIssues.length) {
+      setShowErrors(true);
+      toast(tf("fixBeforeSave", { count: draftIssues.length }), "danger");
+      jumpTo(draftIssues);
+      return;
+    }
+    start(async () => {
+      const body = eventBody(f, { tz, currency: partner.currency, isCreate: false, publish: "draft", notifyFollowers: false, includeStaff: options.staff !== null });
+      const { fields } = seriesFields(body, f);
+      const r = await updateSeriesAction(series.seriesId, eventId, fields);
+      if (!r.ok) {
+        toast(r.code === "validation_failed" ? tf("saveInvalid") : te(seriesErrorKey(r.code)), "danger");
+        return;
+      }
+      setDirty(false);
+      toast(seriesSummary(te, r.data), r.data.skipped.length ? "default" : "success");
+      router.push(`/workspace/events/${eventId}`);
       router.refresh();
     });
   };
@@ -177,6 +208,23 @@ export function EventForm({ mode, eventId, initial, partner, options, status, sl
       </div>
 
       {notice === "duplicate" ? <Notice tone="info">{tf("duplicateNotice")}</Notice> : null}
+      {mode === "edit" && series && eventId ? (
+        <section aria-labelledby="scope-title" className="flex flex-col gap-4 rounded-card bg-surface p-5 sm:p-7">
+          <h2 id="scope-title" className="m-0 text-lg font-extrabold tracking-[-0.01em] text-ink">
+            {tf("scopeTitle")}
+          </h2>
+          <ChoiceCards
+            label={tf("scopeLabel")}
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "this", title: tf("scopeThis"), description: tf("scopeThisDesc") },
+              { value: "future", title: tf("scopeFuture"), description: tf("scopeFutureDesc") },
+            ]}
+          />
+          {scope === "future" && !tiersLinked ? <Notice tone="warning">{tf("scopeTiersOff")}</Notice> : null}
+        </section>
+      ) : null}
       {showErrors && publishIssues.length ? (
         <Notice tone="danger" title={tf("issuesTitle", { count: publishIssues.length })}>
           <ul className="m-0 mt-1 flex list-none flex-col gap-0.5 p-0">
@@ -282,7 +330,7 @@ export function EventForm({ mode, eventId, initial, partner, options, status, sl
                 error={showErrors && draftIssues.includes("lastEntry") ? tf("issueLastEntry") : undefined}
               />
             </div>
-            {mode === "create" ? <RepeatBlock f={f} set={set} showErrors={showErrors} /> : initial.repeat !== "none" ? <Notice tone="info">{tf("repeatEditNote")}</Notice> : null}
+            {mode === "create" ? <RepeatBlock f={f} set={set} showErrors={showErrors} /> : initial.repeat !== "none" && !series ? <Notice tone="info">{tf("repeatEditNote")}</Notice> : null}
           </Section>
 
           <Section id="tickets" step={5} eyebrow={tf("secTickets")} title={tf("ticketsTitle")}>
@@ -365,14 +413,22 @@ export function EventForm({ mode, eventId, initial, partner, options, status, sl
               {tf("previewApp")}
             </Button>
           ) : null}
-          {!isLive ? (
-            <Button variant="secondary" loading={pending && !confirm} onClick={() => save(isScheduled ? "scheduled" : "draft")}>
-              {isScheduled ? tf("saveChanges") : tf("saveDraft")}
+          {seriesMode ? (
+            <Button onClick={saveSeries} loading={pending} disabled={badTiers > 0}>
+              {tf("saveSeries")}
             </Button>
-          ) : null}
-          <Button onClick={onPublish} loading={pending && isLive} disabled={badTiers > 0}>
-            {publishLabel}
-          </Button>
+          ) : (
+            <>
+              {!isLive ? (
+                <Button variant="secondary" loading={pending && !confirm} onClick={() => save(isScheduled ? "scheduled" : "draft")}>
+                  {isScheduled ? tf("saveChanges") : tf("saveDraft")}
+                </Button>
+              ) : null}
+              <Button onClick={onPublish} loading={pending && isLive} disabled={badTiers > 0}>
+                {publishLabel}
+              </Button>
+            </>
+          )}
         </div>
       </div>
 

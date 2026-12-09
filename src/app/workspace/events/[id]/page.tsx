@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getLocale, getT } from "@/i18n/server";
 import { ButtonLink, Card, EmptyState } from "@/ui";
 import { Page, PageHeader } from "@/ui/Page";
-import { loadEvent, loadLatestBookings, loadOverview, loadTopSongs } from "@/features/events/data";
+import { loadEvent, loadLatestBookings, loadOverview, loadSeries, loadTopSongs } from "@/features/events/data";
 import { EventView } from "@/features/events/view/EventView";
 import { requireWorkspace } from "@/workspace/guards";
 import { NewEvents } from "@/workspace/pending/NewEvents";
@@ -57,6 +57,10 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
   }
   if (event.status !== "ok") return <ApiDown />;
 
+  // Route 271: the series card shows only when it answers; otherwise "Repeats" in the details is enough.
+  const seriesId = event.data.isGuestEvent ? null : (event.data.recurrence?.seriesId ?? event.data.series?.seriesId ?? null);
+  const series = seriesId ? await loadSeries(seriesId) : null;
+
   return (
     <Page>
       <EventView
@@ -70,6 +74,8 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
         tz={ws.partner.timezone}
         partner={{ id: ws.partner.id, name: ws.partner.name, partnerType: ws.partner.partnerType }}
         now={Date.now()}
+        series={series?.status === "ok" ? series.data : null}
+        canManageSeries={ws.role === "owner" || ws.role === "admin"}
       />
     </Page>
   );

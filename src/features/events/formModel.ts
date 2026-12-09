@@ -70,6 +70,8 @@ export type TierDraft = {
   salesStartAt: string | null;
   salesEndAt: string | null;
   freeForLadies: boolean;
+  /** Read-only link to the same tier on the other dates of a series (§ G.16). */
+  seriesTierKey: string | null;
 };
 
 export type PlaceMode = "own" | "partner" | "google";
@@ -185,6 +187,7 @@ export function newTier(kind: TierKind, name: string, days: string[]): TierDraft
     salesStartAt: null,
     salesEndAt: null,
     freeForLadies: false,
+    seriesTierKey: null,
   };
 }
 
@@ -274,6 +277,7 @@ export function detailToForm(d: EventDetail, tz: string, opts: { partnerType: "v
       ...newTier(t.kind, t.name, []),
       key: newKey(),
       id: opts.keepIds ? t.id || null : null,
+      seriesTierKey: opts.keepIds ? t.seriesTierKey : null,
       price: t.kind === "guest" ? "" : centsToInput(t.priceCents),
       door: centsToInput(t.doorPriceCents),
       qty: t.capacity === null ? "" : String(t.capacity),
@@ -609,3 +613,55 @@ export function eventBody(f: FormState, opts: { tz: string; currency: string; is
 }
 
 export type EventBody = ReturnType<typeof eventBody>;
+
+/* ------------------------------------------------------- series (272) */
+
+/**
+ * Keys of the 79 body that route 272 `fields` must not carry: the spec refuses
+ * `startsAt`, `endsAt`, `publishAt`, `venueId`. The place, publishing and the
+ * absolute door times are per date too (doors and last entry move with the start).
+ */
+export const SERIES_EXCLUDED_KEYS = [
+  "startsAt", "endsAt", "publishAt", "venueId",
+  "venueName", "addressLine1", "city", "location", "googlePlaceId",
+  "publish", "notifyFollowers", "doorsOpenAt", "lastEntryAt",
+] as const;
+
+/**
+ * Route 272 `fields` for "This and all future dates", derived from the 79 body.
+ * Times of day go as `startTime` (HH:MM, local) + `durationMinutes`. Tiers are
+ * matched by `seriesTierKey`; per-date values (ids, sales windows, valid days)
+ * are left out. When an existing tier has no `seriesTierKey`, tiers are not sent
+ * at all (`tiersIncluded: false`) so nothing gets duplicated or removed.
+ */
+export function seriesFields(body: EventBody, f: FormState): { fields: Record<string, unknown>; tiersIncluded: boolean } {
+  const out: Record<string, unknown> = { ...body };
+  for (const k of SERIES_EXCLUDED_KEYS) delete out[k];
+  delete out.recurrence;
+  delete out.ticketTiers;
+
+  const time = /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})/.exec(f.start)?.[1];
+  if (time) out.startTime = time;
+  if (body.startsAt && body.endsAt) {
+    const minutes = Math.round((new Date(body.endsAt).getTime() - new Date(body.startsAt).getTime()) / 60000);
+    if (minutes > 0) out.durationMinutes = minutes;
+  }
+
+  const music: Record<string, unknown> = { ...body.musicSettings };
+  delete music.suggestionsCloseAt;
+  delete music.votingOpensAt;
+  if (music.votingOpens === "at_time") delete music.votingOpens;
+  out.musicSettings = music;
+
+  const tiersIncluded = f.tiers.every((t) => !t.id || t.seriesTierKey);
+  if (tiersIncluded) {
+    out.ticketTiers = body.ticketTiers.map((tier, i) => {
+      const x: Record<string, unknown> = { ...tier, waves: tier.waves.map((w) => ({ name: w.name, priceCents: w.priceCents, capacity: w.capacity })) };
+      for (const k of ["id", "salesStartAt", "salesEndAt", "validDays"]) delete x[k];
+      const key = f.tiers[i]?.seriesTierKey;
+      if (key) x.seriesTierKey = key;
+      return x;
+    });
+  }
+  return { fields: JSON.parse(JSON.stringify(out)) as Record<string, unknown>, tiersIncluded };
+}

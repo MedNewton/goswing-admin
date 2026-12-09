@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 import { adminApiCall, attempt, isApiError } from "@/lib/api/client";
 import { normalizeUploadUrl } from "@/lib/api/uploadUrl";
 import { placesKey } from "@/lib/mobile/googlePlaces";
-import { LEGACY_EVENT_KEYS, LEGACY_TIER_KEYS, type EventBody } from "./formModel";
-import type { ActionResult } from "./types";
+import { getWorkspace } from "@/workspace/context";
+import { LEGACY_EVENT_KEYS, LEGACY_TIER_KEYS, SERIES_EXCLUDED_KEYS, type EventBody } from "./formModel";
+import { normalizeSeries, normalizeSeriesResult } from "./normalize";
+import type { ActionResult, RepeatFreq, SeriesResult } from "./types";
 
 const ID = /^[\w-]{1,64}$/;
 const fail = (code: string, message = "", details?: unknown): ActionResult<never> => ({ ok: false, code, message, details });
@@ -272,4 +274,68 @@ export async function previewPushAction(eventId: string): Promise<ActionResult<{
   const r = await attempt(() => adminApiCall<{ sentToDevices?: number }>(`/v1/admin/events/${eventId}/preview-push`, { method: "POST" }));
   if (r.status !== "ok") return fromAttempt(r);
   return { ok: true, data: { sentToDevices: r.data.sentToDevices ?? 0 } };
+}
+
+/* -------------------------------------------------------------- series */
+
+const FREQS: RepeatFreq[] = ["weekly", "biweekly", "monthly"];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Routes 272 / 273: owner and admin only (§ G.16b–c). */
+async function canManageSeries() {
+  const ws = await getWorkspace();
+  return Boolean(ws?.partner) && (ws?.role === "owner" || ws?.role === "admin");
+}
+
+/** Every date of the series has its own page: refresh them all. */
+function refreshSeries() {
+  revalidatePath("/workspace/events", "layout");
+}
+
+async function patchSeries(seriesId: string, body: Record<string, unknown>): Promise<ActionResult<SeriesResult>> {
+  const r = await attempt(() => adminApiCall<unknown>(`/v1/admin/event-series/${seriesId}`, { method: "PATCH", body }));
+  if (r.status !== "ok") return fromAttempt(r);
+  refreshSeries();
+  return { ok: true, data: normalizeSeriesResult(r.data) };
+}
+
+/**
+ * Route 272 with `recurrence` only: a new end date (`null` = keep repeating).
+ * The frequency is re-read from route 271 so the call never changes it (`422 freq_locked`).
+ */
+export async function setSeriesEndAction(seriesId: string, until: string | null, freq: RepeatFreq): Promise<ActionResult<SeriesResult>> {
+  if (!ID.test(seriesId)) return fail("not_found");
+  if (!(await canManageSeries())) return fail("forbidden");
+  if (until !== null && !DAY.test(until)) return fail("validation_failed");
+  const current = await attempt(() => adminApiCall<unknown>(`/v1/admin/event-series/${seriesId}`));
+  const serverFreq = current.status === "ok" ? normalizeSeries(current.data, seriesId)?.freq : undefined;
+  const keep = serverFreq ?? (FREQS.includes(freq) ? freq : null);
+  if (!keep) return fail("validation_failed");
+  return patchSeries(seriesId, { recurrence: { freq: keep, until } });
+}
+
+/**
+ * Route 272 from the event form, "This and all future dates": `fields` (built by
+ * `seriesFields`) go to `fromEventId` and every later date that is still open.
+ */
+export async function updateSeriesAction(seriesId: string, fromEventId: string, fields: Record<string, unknown>): Promise<ActionResult<SeriesResult>> {
+  if (!ID.test(seriesId) || !ID.test(fromEventId)) return fail("not_found");
+  if (!(await canManageSeries())) return fail("forbidden");
+  if (!fields || typeof fields !== "object" || Array.isArray(fields)) return fail("validation_failed");
+  const clean: Record<string, unknown> = { ...fields };
+  for (const k of SERIES_EXCLUDED_KEYS) delete clean[k];
+  delete clean.recurrence;
+  if (clean.startTime !== undefined && (typeof clean.startTime !== "string" || !/^\d{2}:\d{2}$/.test(clean.startTime))) delete clean.startTime;
+  if (clean.durationMinutes !== undefined && (typeof clean.durationMinutes !== "number" || !Number.isInteger(clean.durationMinutes) || clean.durationMinutes <= 0)) delete clean.durationMinutes;
+  return patchSeries(seriesId, { fromEventId, fields: clean });
+}
+
+/** Route 273: stop repeating. Future dates without bookings are deleted, the others are kept. */
+export async function stopSeriesAction(seriesId: string): Promise<ActionResult<SeriesResult>> {
+  if (!ID.test(seriesId)) return fail("not_found");
+  if (!(await canManageSeries())) return fail("forbidden");
+  const r = await attempt(() => adminApiCall<unknown>(`/v1/admin/event-series/${seriesId}/stop`, { method: "POST" }));
+  if (r.status !== "ok") return fromAttempt(r);
+  refreshSeries();
+  return { ok: true, data: normalizeSeriesResult(r.data) };
 }

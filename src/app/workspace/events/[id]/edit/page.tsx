@@ -64,6 +64,8 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
   const partnerType = ws.partner.partnerType;
   const options = await loadFormOptions({ partnerType, eventId: id });
   const initial = detailToForm(e, ws.partner.timezone, { partnerType, keepIds: true });
+  const seriesId = e.recurrence?.seriesId ?? e.series?.seriesId ?? null;
+  const canEditSeries = seriesId !== null && (ws.role === "owner" || ws.role === "admin");
 
   return (
     <Page>
@@ -78,6 +80,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
         approved={e.venueApprovalStatus === "approved"}
         duplicateChoices={null}
         notice={null}
+        series={canEditSeries ? { seriesId } : null}
       />
     </Page>
   );
