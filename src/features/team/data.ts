@@ -28,6 +28,8 @@ type RawMember = {
   phone?: string | null;
   avatarUrl?: string | null;
   role: MemberRole | LegacyRole;
+  /** Route 109 (Phase 5): the owner / admin / member role. `role` stays for the old clients. */
+  memberRole?: MemberRole | null;
   permissions?: Permission[];
   eventAccess?: EventAccess;
   isYou?: boolean;
@@ -89,8 +91,9 @@ const ROLE_ORDER: Record<MemberRole, number> = { owner: 0, admin: 1, member: 2 }
 function normalizeMember(m: RawMember, ws: Workspace, legacy: boolean): TeamMember {
   const isYou = m.isYou ?? m.userId === ws.userId;
   // During the migration, `role` may still hold the old value (§ F.6): map it.
-  const mapped = isLegacyRole(m.role) ? LEGACY[m.role] : null;
-  let role: MemberRole = mapped ? mapped.role : m.role === "owner" || m.role === "member" ? m.role : "admin";
+  const direct = m.memberRole && m.memberRole in ROLE_ORDER ? m.memberRole : null;
+  const mapped = !direct && isLegacyRole(m.role) ? LEGACY[m.role] : null;
+  let role: MemberRole = direct ?? (mapped ? mapped.role : m.role === "owner" || m.role === "member" ? m.role : "admin");
   const permissions: Permission[] = Array.isArray(m.permissions)
     ? m.permissions.filter((p) => PERMISSIONS.includes(p))
     : (mapped ?? LEGACY.admin).permissions;

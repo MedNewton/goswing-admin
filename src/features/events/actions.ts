@@ -58,23 +58,25 @@ const NEW_FIELDS = /shortDescription|dressCode|visibility|notifyFollowers|refund
  * Create (78) or update (79). On today's server, Phase 5 fields may be refused
  * as unknown: the call is then retried once with the fields it understands.
  */
-export async function saveEventAction(body: EventBody, eventId: string | null): Promise<ActionResult<{ eventId: string; degraded: boolean }>> {
+export async function saveEventAction(body: EventBody, eventId: string | null): Promise<ActionResult<{ eventId: string; degraded: boolean; occurrences: number }>> {
   if (eventId && !ID.test(eventId)) return fail("not_found");
   const path = eventId ? `/v1/admin/events/${eventId}` : "/v1/admin/events";
   const method = eventId ? "PATCH" : "POST";
   const full = body as unknown as Record<string, unknown>;
   try {
-    const r = await send<{ eventId?: string; event?: { id?: string } }>(path, method, full);
+    // Route 78 with `recurrence` also returns `seriesId` and `occurrencesCreated` (§ G.16).
+    const r = await send<{ eventId?: string; event?: { id?: string }; occurrencesCreated?: number }>(path, method, full);
     const id = eventId ?? r?.eventId ?? r?.event?.id ?? "";
     refreshEvents(id);
-    return { ok: true, data: { eventId: id, degraded: false } };
+    const occurrences = typeof r?.occurrencesCreated === "number" ? r.occurrencesCreated : 1;
+    return { ok: true, data: { eventId: id, degraded: false, occurrences } };
   } catch (err) {
     if (isApiError(err) && err.status === 422 && err.code === "validation_failed" && NEW_FIELDS.test(`${err.message} ${JSON.stringify(err.details ?? "")}`)) {
       try {
         const r = await send<{ eventId?: string }>(path, method, legacyBody(body));
         const id = eventId ?? r?.eventId ?? "";
         refreshEvents(id);
-        return { ok: true, data: { eventId: id, degraded: true } };
+        return { ok: true, data: { eventId: id, degraded: true, occurrences: 1 } };
       } catch (err2) {
         if (isApiError(err2)) return fail(err2.code, err2.message, err2.details);
         return fail("network", err2 instanceof Error ? err2.message : "");

@@ -95,7 +95,7 @@ export async function setVoteListStatus(id: string, status: "open" | "closed"): 
   }
 }
 
-/** Route 179 (draft, and paused lists on Phase 5). */
+/** Route 179: draft or closed lists (409 invalid_state while open). */
 export async function deleteVoteList(id: string): Promise<Result> {
   if (!ID.test(id)) return invalid();
   try {

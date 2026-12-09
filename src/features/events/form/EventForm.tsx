@@ -126,6 +126,7 @@ export function EventForm({ mode, eventId, initial, partner, options, status, sl
       setConfirm(false);
       toast(publish === "draft" ? tf("savedDraft") : publish === "scheduled" ? tf("savedScheduled") : isLive ? tf("savedChanges") : tf("savedPublished"), "success");
       if (r.data.degraded) toast(tf("degradedNote"), "danger");
+      if (r.data.occurrences > 1) toast(tf("seriesCreated", { count: r.data.occurrences }), "success");
       router.push(`/workspace/events/${r.data.eventId}`);
       router.refresh();
     });
@@ -146,7 +147,7 @@ export function EventForm({ mode, eventId, initial, partner, options, status, sl
     startPush(async () => {
       if (!eventId) return;
       const r = await previewPushAction(eventId);
-      toast(r.ok ? tf("previewSent") : r.code === "missing" ? tf("previewMissing") : tf("saveError"), r.ok ? "success" : "danger");
+      toast(r.ok ? tf("previewSent") : r.code === "missing" ? tf("previewMissing") : r.code === "no_device" ? tf("previewNoDevice") : tf("saveError"), r.ok ? "success" : "danger");
     });
 
   const sectionState = (s: SectionId): "issue" | "done" | "todo" => {

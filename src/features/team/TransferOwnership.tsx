@@ -1,5 +1,7 @@
 "use client";
 
+import { useReverification } from "@clerk/nextjs";
+import { isReverificationCancelledError } from "@clerk/nextjs/errors";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useT } from "@/i18n/client";
@@ -20,6 +22,8 @@ export function TransferOwnership({ partnerName, candidates }: { partnerName: st
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Shows Clerk's sign-in check when the session is older than 10 minutes, then retries.
+  const transfer = useReverification(transferOwnershipAction);
   const matches = confirm.trim().toLowerCase() === partnerName.trim().toLowerCase();
 
   const close = () => {
@@ -31,7 +35,14 @@ export function TransferOwnership({ partnerName, candidates }: { partnerName: st
   const submit = () => {
     setError(null);
     startTransition(async () => {
-      const r = await transferOwnershipAction(memberId, confirm);
+      let r;
+      try {
+        r = await transfer(memberId, confirm);
+      } catch (e) {
+        if (isReverificationCancelledError(e)) return;
+        setError(errorText(t, "network"));
+        return;
+      }
       if (r.ok) {
         toast(t("transferDone", { name: candidates.find((c) => c.memberId === memberId)?.name ?? "" }), "success");
         close();

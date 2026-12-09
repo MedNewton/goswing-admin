@@ -52,7 +52,8 @@ export async function loadAnalytics(q: { from: string; to: string; eventId?: str
       kpis: { revenueCents: pair(k.revenueCents), ticketsSold: pair(k.ticketsSold), showUpRate: pair(k.showUpRate), avgRating: pair(k.avgRating), newFollowers: pair(k.newFollowers), songRequests: pair(k.songRequests) },
       weekly: (d.weekly ?? []).filter((w): w is { weekStart: string } & typeof w => typeof w.weekStart === "string").map((w) => ({ weekStart: w.weekStart, revenueCents: num(w.revenueCents) ?? 0, tickets: num(w.tickets) ?? 0 })),
       sources: (d.sources ?? [])
-        .filter((s): s is typeof s & { bucket: SourceBucket } => (BUCKETS as string[]).includes(s.bucket ?? ""))
+        // Groups under 10 people come back as null (§ O privacy rule): leave those rows out rather than show 0 %.
+        .filter((s): s is typeof s & { bucket: SourceBucket } => (BUCKETS as string[]).includes(s.bucket ?? "") && num(s.share) !== null)
         .map((s) => ({ bucket: s.bucket, bookings: num(s.bookings) ?? 0, share: num(s.share) ?? 0 })),
       events: (d.events ?? [])
         .filter((e) => typeof e.eventId === "string")

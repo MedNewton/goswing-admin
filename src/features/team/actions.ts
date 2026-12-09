@@ -1,5 +1,6 @@
 "use server";
 
+import { auth, reverificationError } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -176,13 +177,18 @@ export async function revokeInvitationAction(id: string, source: "api" | "clerk"
 
 // ── Ownership, activity ─────────────────────────────────────────────────────
 
-/** Route 250, owner only. */
-export async function transferOwnershipAction(memberId: string, confirmName: string): Promise<ActionResult> {
+/**
+ * Route 250, owner only. The backend wants a sign-in check from the last 10 minutes (`fva`), so a
+ * stale session gets Clerk's "strict" reverification first: the client wraps this in `useReverification`.
+ */
+export async function transferOwnershipAction(memberId: string, confirmName: string): Promise<ActionResult | ReturnType<typeof reverificationError>> {
   const ws = await getWorkspace();
   if (!ws?.partner) return fail("unauthenticated");
   if (ws.role !== "owner") return fail("forbidden_permission");
   if (!ID.test(memberId)) return fail("validation_failed");
   if (confirmName.trim().toLowerCase() !== ws.partner.name.trim().toLowerCase()) return fail("confirm_name");
+  const { has } = await auth();
+  if (!has({ reverification: "strict" })) return reverificationError("strict");
   const r = await attempt(() => adminApiCall("/v1/admin/team/transfer-ownership", { method: "POST", body: { memberId, confirmName: confirmName.trim() } }));
   if (r.status === "ok") {
     revalidatePath(TEAM_PATH);
