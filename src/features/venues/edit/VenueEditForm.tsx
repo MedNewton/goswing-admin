@@ -16,6 +16,7 @@ import { useErrorText } from "../feedback";
 import { weekdayNames } from "../hours";
 import type { AdminVenue, GalleryItem, HouseRule, OpeningException, OpeningHour, Tag } from "../types";
 import { DAYS, VENUE_CATEGORIES, toCategory } from "../types";
+import { GoogleCard } from "./GoogleCard";
 import { DeactivateBlock, EditLayout, EditSection, GalleryEditor, Grid, ImageField, isEmail, isUrlish, RefundEditor, RulesEditor, SaveBar, SOCIALS, SummaryChips, TagGroups, useLeaveGuard, VerificationBlock } from "./kit";
 
 type Form = Required<Omit<VenuePatch, "tagIds" | "openingHours" | "openingExceptions" | "customPolicies">> & {
@@ -45,7 +46,7 @@ function toForm(v: AdminVenue): Form {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-export function VenueEditForm({ venue, gallery, catalog, isOwner, timeZone }: { venue: AdminVenue; gallery: { source: "venue" | "partner"; items: GalleryItem[] } | null; catalog: Record<string, Tag[]> | null; isOwner: boolean; timeZone: string }) {
+export function VenueEditForm({ venue, gallery, catalog, isOwner, canManageGoogle = false, timeZone }: { venue: AdminVenue; gallery: { source: "venue" | "partner"; items: GalleryItem[] } | null; catalog: Record<string, Tag[]> | null; isOwner: boolean; /** Owner or admin (routes 289–291). */ canManageGoogle?: boolean; timeZone: string }) {
   const t = useT("wsVenues");
   const c = useT("common");
   const locale = useLocale();
@@ -199,6 +200,7 @@ export function VenueEditForm({ venue, gallery, catalog, isOwner, timeZone }: { 
             <Input label={t("email")} type="email" autoComplete="email" value={f.email ?? ""} onChange={(e) => set("email", e.target.value.trim() || null)} error={err("email")} />
             <Input label={t("website")} inputMode="url" placeholder="yourplace.com" value={f.websiteUrl ?? ""} onChange={(e) => set("websiteUrl", e.target.value.trim() || null)} error={err("websiteUrl")} />
           </Grid>
+          {canManageGoogle ? <GoogleCard venueId={venue.id} googlePlaceId={venue.googlePlaceId} initial={venue.google} /> : null}
           <span className="text-sm font-bold text-ink">{t("socials")}</span>
           <Grid min={200}>
             {SOCIALS.map((s) => (

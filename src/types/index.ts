@@ -356,6 +356,8 @@ export interface VoteListTrack {
   artworkUrl: string | null;
   voteCount: number;
   fromSuggestionId: string | null;
+  /** Phase 5 (EXT 176 / route 342): when the DJ played it. `undefined` = the server did not send the field. */
+  playedAt?: string | null;
 }
 
 export interface VoteList {

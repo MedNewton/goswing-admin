@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import { Heart, ListMusic, MoreHorizontal, Plus, X } from "lucide-react";
+import { Check, Heart, ListMusic, MoreHorizontal, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -17,7 +17,7 @@ import { useToast } from "@/ui/Toast";
 import { cn } from "@/ui/cn";
 import { useErrorText } from "@/features/venues/feedback";
 import type { Result } from "@/features/venues/result";
-import { addPlaylistTrack, changeVoteListTracks, createPlaylist, createVoteList, deletePlaylist, deleteVoteList, reloadVoteLists, removePlaylistTrack, renamePlaylist, searchTracks, setVoteListStatus } from "./actions";
+import { addPlaylistTrack, changeVoteListTracks, createPlaylist, createVoteList, deletePlaylist, deleteVoteList, reloadVoteLists, removePlaylistTrack, renamePlaylist, searchTracks, setTrackPlayed, setVoteListStatus } from "./actions";
 import { sameTrack, type DeezerTrack, type MusicEvent, type MusicMode, type Playlist, type SuggestionRow, type VoteList } from "./types";
 
 type Load<T> = { status: "ok"; data: T } | { status: "missing" } | { status: "error" };
@@ -42,6 +42,18 @@ function Art({ src, title, size = 44 }: { src: string | null; title: string; siz
   ) : (
     <span aria-hidden className="art-stripes shrink-0 rounded-[12px]" style={{ width: size, height: size }} title={title} />
   );
+}
+
+/**
+ * A server that doesn't send `playedAt` yet (EXT 176) leaves it `undefined`:
+ * keep the value we set locally (route 342) so a poll or refresh doesn't wipe it.
+ */
+function keepPlayed(prev: VoteList[], next: VoteList[]): VoteList[] {
+  return next.map((l) => {
+    const old = prev.find((p) => p.id === l.id);
+    if (!old || l.tracks.every((x) => x.playedAt !== undefined)) return l;
+    return { ...l, tracks: l.tracks.map((x) => (x.playedAt !== undefined ? x : { ...x, playedAt: old.tracks.find((o) => o.trackId === x.trackId)?.playedAt })) };
+  });
 }
 
 function ModeChip({ mode }: { mode: MusicMode }) {
@@ -172,7 +184,7 @@ function EventMusic({ event, mode, suggestions, initialLists, playlists, setPlay
   const t = useT("wsMusic");
   const [lists, setLists] = useState(initialLists.status === "ok" ? initialLists.data : []);
   useEffect(() => {
-    if (initialLists.status === "ok") setLists(initialLists.data);
+    if (initialLists.status === "ok") setLists((prev) => keepPlayed(prev, initialLists.data));
   }, [initialLists]);
   const [pickedList, setPickedList] = useState<string | null>(null);
   const current = useMemo(() => {
@@ -187,7 +199,7 @@ function EventMusic({ event, mode, suggestions, initialLists, playlists, setPlay
     const id = setInterval(() => {
       if (document.visibilityState !== "visible") return;
       void reloadVoteLists(event.id).then((r) => {
-        if (r.ok) setLists(r.data);
+        if (r.ok) setLists((prev) => keepPlayed(prev, r.data));
       });
     }, 5000);
     return () => clearInterval(id);
@@ -195,10 +207,10 @@ function EventMusic({ event, mode, suggestions, initialLists, playlists, setPlay
 
   const upsert = (l: VoteList | null) => {
     if (!l) {
-      void reloadVoteLists(event.id).then((r) => r.ok && setLists(r.data));
+      void reloadVoteLists(event.id).then((r) => r.ok && setLists((prev) => keepPlayed(prev, r.data)));
       return;
     }
-    setLists((x) => (x.some((y) => y.id === l.id) ? x.map((y) => (y.id === l.id ? l : y)) : [...x, l]));
+    setLists((x) => (x.some((y) => y.id === l.id) ? x.map((y) => (y.id === l.id ? keepPlayed([y], [l])[0]! : y)) : [...x, l]));
     setPickedList(l.id);
   };
 
@@ -403,6 +415,22 @@ function VotingCard({ eventId, lists, current, onPick, onListChange, onDeleted, 
   const change = (key: string, ch: Parameters<typeof changeVoteListTracks>[1], done: string) =>
     current ? run(key, () => changeVoteListTracks({ id: current.id, status: current.status, trackIds: current.tracks.map((x) => x.trackId) }, ch), done, onListChange) : Promise.resolve();
 
+  // Route 342: optimistic, rolled back on failure.
+  async function togglePlayed(list: VoteList, trackId: string, title: string, played: boolean) {
+    const key = `pl:${trackId}`;
+    const patch = (playedAt: string | null) => ({ ...list, tracks: list.tracks.map((x) => (x.trackId === trackId ? { ...x, playedAt } : x)) });
+    const before = list.tracks.find((x) => x.trackId === trackId)?.playedAt ?? null;
+    setBusy(key);
+    onListChange(patch(played ? new Date().toISOString() : null));
+    const res = await setTrackPlayed(list.id, trackId, played);
+    setBusy(null);
+    if (!res.ok) {
+      onListChange(patch(before));
+      return toast(res.code === "not_found" ? t("errTrackGone") : errorText(res), "danger");
+    }
+    toast(played ? t("markedPlayed", { title }) : t("markedNotPlayed", { title }), "success");
+  }
+
   const status = current?.status ?? "draft";
   const maxV = Math.max(1, ...(current?.tracks.map((x) => x.voteCount) ?? [0]));
   const full = (current?.tracks.length ?? 0) >= 50;
@@ -508,6 +536,21 @@ function VotingCard({ eventId, lists, current, onPick, onListChange, onDeleted, 
                         <span className="block h-full rounded-full bg-brand" style={{ width: `${Math.round((x.voteCount / maxV) * 100)}%` }} />
                       </span>
                     </span>
+                    <button
+                      type="button"
+                      aria-pressed={!!x.playedAt}
+                      aria-label={x.playedAt ? t("unmarkPlayedAria", { title: x.title }) : t("markPlayedAria", { title: x.title })}
+                      title={x.playedAt ? t("unmarkPlayed") : undefined}
+                      disabled={busy === `pl:${x.trackId}`}
+                      onClick={() => void togglePlayed(current, x.trackId, x.title, !x.playedAt)}
+                      className={cn(
+                        "inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-extrabold disabled:opacity-60",
+                        x.playedAt ? "bg-success-soft text-success" : "border-[1.5px] border-line bg-surface text-ink hover:border-line-strong",
+                      )}
+                    >
+                      <Check size={14} aria-hidden />
+                      <span className="max-[400px]:sr-only">{x.playedAt ? t("played") : t("markPlayed")}</span>
+                    </button>
                     <button
                       type="button"
                       aria-label={t("removeSong", { title: x.title })}

@@ -142,6 +142,66 @@ export async function reactivateVenue(id: string): Promise<Result> {
 }
 
 // ---------------------------------------------------------------------------
+// Google Business Profile (routes 289–291, owner/admin)
+// ---------------------------------------------------------------------------
+
+export type GoogleSync = { syncedAt: string | null; newReviews: number | null; hoursUpdated: boolean | null };
+
+const PLACE_ID = /^[\w-]{10,300}$/;
+
+/** 502 `google_sync_failed` with `details.reason: "google_sync_disabled"` = the backend can't call Google yet. */
+function googleFail(e: unknown) {
+  const r = fail(e);
+  if (!r.ok && r.code === "google_sync_failed" && str(obj(r.details).reason) === "google_sync_disabled") return { ...r, code: "google_sync_disabled" };
+  return r;
+}
+
+function readSync(res: unknown): GoogleSync {
+  const o = obj(res);
+  return {
+    syncedAt: str(o.syncedAt),
+    newReviews: typeof o.newReviews === "number" && Number.isFinite(o.newReviews) ? o.newReviews : null,
+    hoursUpdated: typeof o.hoursUpdated === "boolean" ? o.hoursUpdated : null,
+  };
+}
+
+/** Route 289: connect (or replace) the Google place; the server runs a first sync at once. */
+export async function connectGoogle(id: string, googlePlaceId: string): Promise<Result<GoogleSync>> {
+  if (!ID.test(id) || !PLACE_ID.test(googlePlaceId)) return invalid();
+  try {
+    const res = await adminApiCall<unknown>(`/v1/admin/venues/${vid(id)}/google`, { method: "PUT", body: { googlePlaceId } });
+    refresh(id);
+    return ok(readSync(res));
+  } catch (e) {
+    return googleFail(e);
+  }
+}
+
+/** Route 290: "Sync now" (once per 10 min per venue). */
+export async function syncGoogle(id: string): Promise<Result<GoogleSync>> {
+  if (!ID.test(id)) return invalid();
+  try {
+    const res = await adminApiCall<unknown>(`/v1/admin/venues/${vid(id)}/google/sync`, { method: "POST" });
+    refresh(id);
+    return ok(readSync(res));
+  } catch (e) {
+    return googleFail(e);
+  }
+}
+
+/** Route 291: disconnect (204). The venue keeps its `googlePlaceId`. */
+export async function disconnectGoogle(id: string): Promise<Result> {
+  if (!ID.test(id)) return invalid();
+  try {
+    await adminApiCall(`/v1/admin/venues/${vid(id)}/google`, { method: "DELETE" });
+    refresh(id);
+    return ok();
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Uploads (route 115). New kinds (§ I.5) fall back to the live ones.
 // ---------------------------------------------------------------------------
 

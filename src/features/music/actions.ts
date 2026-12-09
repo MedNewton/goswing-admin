@@ -6,7 +6,7 @@ import { searchDeezerTracksAction } from "@/lib/actions/eventMusic";
 import type { ApiVoteList } from "@/lib/api/types";
 import { mapVoteList, mapVoteLists } from "@/lib/mappers/eventMusic";
 import { fail, invalid, ok, type Result } from "@/features/venues/result";
-import { items } from "@/features/venues/read";
+import { items, obj, str } from "@/features/venues/read";
 import { mapPlaylist } from "./api";
 import type { DeezerTrack, Playlist, VoteList } from "./types";
 
@@ -90,6 +90,22 @@ export async function setVoteListStatus(id: string, status: "open" | "closed"): 
     const res = await adminApiCall<ApiVoteList | undefined>(`/v1/admin/vote-lists/${e(id)}`, { method: "PATCH", body: { status } });
     refresh();
     return ok(res ? mapVoteList(res) : null);
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/**
+ * Route 342 "Mark played": `{played}` sets or clears `playedAt` (any list status).
+ * Returns the track's `playedAt` (176 item shape; read defensively, now/null if absent).
+ */
+export async function setTrackPlayed(listId: string, trackId: string, played: boolean): Promise<Result<string | null>> {
+  if (!ID.test(listId) || !ID.test(trackId) || typeof played !== "boolean") return invalid();
+  try {
+    const res = obj(await adminApiCall<unknown>(`/v1/admin/vote-lists/${e(listId)}/tracks/${e(trackId)}`, { method: "PATCH", body: { played } }));
+    const track = "playedAt" in res ? res : obj(res.track ?? res.item);
+    refresh();
+    return ok(!played ? null : (str(track.playedAt) ?? new Date().toISOString()));
   } catch (err) {
     return fail(err);
   }

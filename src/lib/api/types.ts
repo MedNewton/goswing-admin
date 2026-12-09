@@ -787,6 +787,8 @@ export type ApiVoteListTrack = Readonly<{
   artworkUrl?: string | null;
   voteCount?: number | null;
   fromSuggestionId?: string | null;
+  /** Phase 5 (EXT route 176, route 342). */
+  playedAt?: string | null;
 }>;
 
 export type ApiVoteList = Readonly<{

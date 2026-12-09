@@ -95,6 +95,8 @@ function mapVoteListTrack(track: ApiVoteListTrack, index: number): VoteListTrack
     artworkUrl: track.artworkUrl ?? null,
     voteCount: typeof track.voteCount === "number" ? track.voteCount : 0,
     fromSuggestionId: track.fromSuggestionId ?? null,
+    // Phase 5: absent on servers that don't send it yet (kept `undefined` so a poll doesn't wipe a local "played").
+    ...(track.playedAt !== undefined ? { playedAt: typeof track.playedAt === "string" && track.playedAt ? track.playedAt : null } : {}),
   };
 }
 

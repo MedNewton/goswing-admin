@@ -15,7 +15,7 @@ function token() {
  * the parsed address. When Places is not configured it says so and the
  * parent shows manual fields.
  */
-export function AddressSearch({ onPick, onUnavailable, defaultValue = "", label, id }: { onPick: (a: PickedAddress) => void; onUnavailable?: () => void; defaultValue?: string; label?: string; id?: string }) {
+export function AddressSearch({ onPick, onUnavailable, defaultValue = "", label, id, placeholder }: { onPick: (a: PickedAddress) => void; onUnavailable?: () => void; defaultValue?: string; label?: string; id?: string; placeholder?: string }) {
   const t = useT("wsVenues");
   const locale = useLocale();
   const auto = useId();
@@ -91,7 +91,7 @@ export function AddressSearch({ onPick, onUnavailable, defaultValue = "", label,
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           autoComplete="off"
           value={q}
-          placeholder={t("addressPlaceholder")}
+          placeholder={placeholder ?? t("addressPlaceholder")}
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => items.length > 0 && setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}

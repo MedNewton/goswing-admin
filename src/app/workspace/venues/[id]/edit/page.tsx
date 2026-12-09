@@ -40,7 +40,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
           </Link>
         }
       />
-      <VenueEditForm venue={v} gallery={gallery} catalog={catalog} isOwner={ws.role === "owner"} timeZone={v.timezone ?? ws.partner.timezone} />
+      <VenueEditForm venue={v} gallery={gallery} catalog={catalog} isOwner={ws.role === "owner"} canManageGoogle={ws.role === "owner" || ws.role === "admin"} timeZone={v.timezone ?? ws.partner.timezone} />
     </Page>
   );
 }
