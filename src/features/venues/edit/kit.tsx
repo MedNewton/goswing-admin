@@ -390,13 +390,15 @@ export function TagGroups({ groups, catalog, selected, onChange }: { groups: Tag
                   {tag.label}
                 </button>
               ))}
-              <AddTag
-                type={g.type}
-                onAdded={(tag) => {
-                  setExtra((e) => ({ ...e, [g.type]: [...(e[g.type] ?? []), tag] }));
-                  toggle(tag);
-                }}
-              />
+              {CUSTOM_TAG_TYPES.has(g.type) ? (
+                <AddTag
+                  type={g.type}
+                  onAdded={(tag) => {
+                    setExtra((e) => ({ ...e, [g.type]: [...(e[g.type] ?? []), tag] }));
+                    toggle(tag);
+                  }}
+                />
+              ) : null}
             </span>
           </fieldset>
         );
@@ -404,6 +406,9 @@ export function TagGroups({ groups, catalog, selected, onChange }: { groups: Tag
     </div>
   );
 }
+
+/** Route 74 only creates these types; venue categories are a fixed list. */
+const CUSTOM_TAG_TYPES = new Set(["party_type", "music_style", "extra_service", "audience"]);
 
 function AddTag({ type, onAdded }: { type: string; onAdded: (t: Tag) => void }) {
   const t = useT("wsVenues");

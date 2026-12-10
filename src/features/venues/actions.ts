@@ -296,7 +296,7 @@ export async function reorderGallery(venueId: string | null, itemIds: string[]):
 
 export async function createTag(type: string, label: string): Promise<Result<Tag>> {
   const l = label.trim();
-  if (!l || l.length > 24 || !/^(party_type|music_style|extra_service|audience|category)$/.test(type)) return invalid();
+  if (!l || l.length > 24 || !/^(party_type|music_style|extra_service|audience)$/.test(type)) return invalid();
   try {
     const tag = mapTag(await adminApiCall<unknown>("/v1/admin/tags", { method: "POST", body: { type, label: l } }));
     return tag ? ok(tag) : invalid();
