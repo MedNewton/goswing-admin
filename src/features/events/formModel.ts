@@ -394,9 +394,10 @@ export function tierErrors(t: TierDraft): TierError[] {
   if (k.door && Number.isNaN(door)) errs.push({ key: "errDoor" });
   if (k.paid && !Number.isNaN(door) && !Number.isNaN(price) && price > 0 && price >= door) errs.push({ key: "errPriceBelowDoor" });
   if (t.kind !== "waves") {
-    const q = intOf(t.qty);
-    if (Number.isNaN(q) || q <= 0) errs.push({ key: "errQty" });
-    else if (q < t.soldCount) errs.push({ key: "errQtyBelowSold", vars: { sold: t.soldCount } });
+    // Empty quantity = no limit (API capacity null, 1.35.0).
+    const q = t.qty.trim() === "" ? null : intOf(t.qty);
+    if (q !== null && (Number.isNaN(q) || q <= 0)) errs.push({ key: "errQty" });
+    else if (q !== null && q < t.soldCount) errs.push({ key: "errQtyBelowSold", vars: { sold: t.soldCount } });
   }
   if (t.kind === "timed" && !/^\d{2}:\d{2}$/.test(t.validUntil)) errs.push({ key: "errUntil" });
   if (t.kind === "drink" && t.drinksType === "glass" && t.drinksKinds.length === 0) errs.push({ key: "errDrinkKinds" });
@@ -517,7 +518,7 @@ export function tierBody(t: TierDraft, currency: string, tz: string, days: strin
     salePriceCents: null,
     doorPriceCents: Number.isNaN(door) ? null : door,
     currency,
-    capacity: t.kind === "waves" ? waves.reduce((s, w) => s + (Number.isNaN(w.capacity) ? 0 : w.capacity), 0) : intOf(t.qty),
+    capacity: t.kind === "waves" ? waves.reduce((s, w) => s + (Number.isNaN(w.capacity) ? 0 : w.capacity), 0) : t.qty.trim() === "" ? null : intOf(t.qty),
     isFree: priceCents === 0,
     freeForLadies: t.freeForLadies,
     benefits: t.kind === "vippass" && t.perks.trim() ? t.perks.split(",").map((x) => x.trim()).filter(Boolean) : [],

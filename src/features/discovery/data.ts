@@ -309,7 +309,7 @@ export type VenueSort = "rating" | "events";
 
 /**
  * How each chip maps onto route 128 (§ C.5: "Jazz bar", "Brunch", "Live music" are not venue types).
- * Route 128 has no `partyTypes[]` filter (it ignores it), so "Brunch" is filtered here only.
+ * No venue carries a "brunch" party type yet, so "Brunch" is still filtered here only.
  */
 const TYPE_QUERY: Record<VenueTypeFilter, Q | null> = {
   club: { "venueTypes[]": ["club"] },
@@ -326,7 +326,7 @@ const TYPE_WORDS: Record<VenueTypeFilter, string[]> = {
   bar: ["bar", "pub", "lounge", "taverne", "guinguette"],
   rooftop: ["rooftop", "rooftop bar"],
   concert_hall: ["concert hall", "concert_hall", "salle de concert", "cabaret"],
-  jazz: ["jazz"],
+  jazz: ["jazz", "jazz bar"],
   brunch: ["brunch"],
   live: ["live"],
 };

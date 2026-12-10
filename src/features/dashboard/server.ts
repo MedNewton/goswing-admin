@@ -72,8 +72,8 @@ function mapTonight(x: Record<string, unknown>, currency: string): TonightEvent 
 }
 
 /**
- * The live route 343 sends no `startsAt` and no `capacity` on tonight items (the spec
- * has `doorsOpenAt` / `endsAt`): take them from the route 75 event when we have it.
+ * Route 343 sends `startsAt` and `capacity` on tonight items since 1.35.0; older
+ * servers did not, so fill the gaps from the route 75 event when we have it.
  */
 function withEvent(x: TonightEvent, events: EventOption[]): TonightEvent {
   const e = events.find((ev) => ev.id === x.eventId);

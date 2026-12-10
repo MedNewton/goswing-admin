@@ -194,7 +194,10 @@ function TierCard({
   const shownPrice = !k.paid ? tf("free") : t.kind === "waves" ? tf("fromPrice", { price: money(price) }) : money(price);
   const door = inputToCents(t.door);
   const qty = t.kind === "waves" ? t.waves.reduce((s, w) => s + (parseInt(w.qty, 10) || 0), 0) : parseInt(t.qty, 10);
-  const qtyLine = isEdit ? tf("tSoldOf", { sold: t.soldCount, qty: Number.isNaN(qty) ? "—" : qty }) : tf("tAvailable", { qty: Number.isNaN(qty) ? "—" : qty });
+  const unlimited = t.kind !== "waves" && t.qty.trim() === "";
+  const qtyLine = unlimited
+    ? isEdit ? tf("tSoldUnlimited", { sold: t.soldCount }) : tf("tUnlimited")
+    : isEdit ? tf("tSoldOf", { sold: t.soldCount, qty: Number.isNaN(qty) ? "—" : qty }) : tf("tAvailable", { qty: Number.isNaN(qty) ? "—" : qty });
   const sold = t.soldCount > 0;
   const dayLabel = (d: string) => formatDate(dateOnly(d).toISOString(), "dayShort", locale, "UTC");
   const included = includedText(t, tf, dayLabel);
@@ -263,7 +266,7 @@ function TierCard({
               />
             ) : null}
             {t.kind !== "waves" ? (
-              <Input label={tf("tQty")} inputMode="numeric" value={t.qty} onChange={(e) => upd({ qty: e.target.value.replace(/[^0-9]/g, "") })} hint={sold ? tf("tQtyMin", { count: t.soldCount }) : undefined} />
+              <Input label={tf("tQty")} inputMode="numeric" placeholder={tf("tUnlimited")} value={t.qty} onChange={(e) => upd({ qty: e.target.value.replace(/[^0-9]/g, "") })} hint={sold ? tf("tQtyMin", { count: t.soldCount }) : tf("tQtyEmpty")} />
             ) : null}
           </div>
           {t.kind !== "waves" ? <p className="m-0 text-xs text-muted">{k.paid ? tf("tPriceHelpPaid") : tf("tPriceHelpFree")}</p> : null}

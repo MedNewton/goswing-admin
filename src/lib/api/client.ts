@@ -124,7 +124,18 @@ async function rawApiCall<T>(
   }
 
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return JSON.parse(await res.text(), absolutizeAssets) as T;
+}
+
+const ASSET_PATH = /^\/web\/(image|content)(\/|\?|$)/;
+const API_ORIGIN = new URL(API_BASE_URL).origin;
+
+/**
+ * Workspace routes send Odoo files as server-relative paths ("/web/image/2801");
+ * on our pages those would resolve against the site's own host. Make them absolute.
+ */
+function absolutizeAssets(_key: string, value: unknown) {
+  return typeof value === "string" && ASSET_PATH.test(value) ? `${API_ORIGIN}${value}` : value;
 }
 
 /**
