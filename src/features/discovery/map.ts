@@ -34,6 +34,33 @@ export const num = (v: unknown): number | null => {
 
 const bool = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null);
 
+const API_ORIGIN = (process.env.GOOSWING_API_BASE_URL ?? process.env.NEXT_PUBLIC_GOOSWING_API_BASE_URL ?? "https://web.gooswing.com").replace(/\/+$/, "");
+
+/** Image URL; the API sometimes sends a server-relative path (`/web/image/2796`). */
+export const img = (v: unknown): string | null => {
+  const s = str(v);
+  if (!s) return null;
+  if (s.startsWith("//") || /^[a-z][a-z0-9+.-]*:/i.test(s)) return s;
+  return s.startsWith("/") ? `${API_ORIGIN}${s}` : null;
+};
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The app routes send tag slugs (`deep-house`), the public routes labels (`Deep house`). */
+const tagLabel = (s: string) => (SLUG.test(s) ? (s.charAt(0).toUpperCase() + s.slice(1)).replace(/-/g, " ") : s);
+
+/** Labels, one per slug: a real label wins over a label rebuilt from its slug. */
+function labels(...lists: string[][]): string[] {
+  const out = new Map<string, string>();
+  for (const x of lists.flat()) {
+    const key = slugify(x);
+    if (!key) continue;
+    const prev = out.get(key);
+    if (prev === undefined || (SLUG.test(prev) && !SLUG.test(x))) out.set(key, x);
+  }
+  return [...out.values()].map(tagLabel);
+}
+
 const obj = (v: unknown): Raw | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : null);
 
 /** String list from `["a"]` or `[{ label }]` / `[{ name }]`. */
@@ -66,10 +93,18 @@ export function unwrap(v: unknown, key: string): Raw {
   return obj(o[key]) ?? o;
 }
 
-const uniq = (xs: string[]) => Array.from(new Set(xs));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (s: string) => UUID.test(s);
+
+/** A route param as typed (a malformed `%` sequence is kept as is). */
+export function decodeParam(param: string) {
+  try {
+    return decodeURIComponent(param);
+  } catch {
+    return param;
+  }
+}
 
 function rating(r: Raw): { average: number; count: number } | null {
   const o = obj(r.rating);
@@ -86,14 +121,14 @@ export function mapEvent(r: Raw): EventCard {
   const isFree = bool(r.isFree) ?? price === 0;
   const externalId = str(r.externalId);
   const id = str(r.id) ?? externalId ?? "";
-  const partyTypes = strList(r.partyTypes);
-  const musicStyles = strList(r.musicStyles);
+  const partyTypes = labels(strList(r.partyTypes));
+  const musicStyles = labels(strList(r.musicStyles));
   return {
     id,
     slug: str(r.slug) ?? (externalId && externalId !== id && !isUuid(externalId) ? externalId : null),
     title: str(r.title) ?? "",
     description: htmlToPlainText(str(r.description)),
-    imageUrl: str(r.heroImageUrl) ?? str(r.imageUrl) ?? str(r.coverImageUrl),
+    imageUrl: img(r.heroImageUrl) ?? img(r.imageUrl) ?? img(r.coverImageUrl),
     startsAt: str(r.startsAt) ?? str(r.startsAtIso),
     endsAt: str(r.endsAt) ?? str(r.endsAtIso),
     doorsOpenAt: str(r.doorsOpenAt),
@@ -117,7 +152,8 @@ export function mapEvent(r: Raw): EventCard {
     isFree,
     partyTypes,
     musicStyles,
-    tags: uniq([...partyTypes, ...strList(r.categories), ...strList(r.tags), ...strList(str(r.category) ? [r.category] : []), ...musicStyles]),
+    // Route 1/2 send `category` (label) + `categories` (slugs); routes 116–118 send `tags` (labels).
+    tags: labels(partyTypes, strList(str(r.category) ? [r.category] : []), strList(r.tags), strList(r.categories), musicStyles),
     musicMode: str(r.musicMode),
     attendeeCount: num(r.attendeeCount),
     minAge: num(r.minAge),
@@ -165,6 +201,11 @@ export function mapVenue(r: Raw): VenueCard {
   const loc = obj(r.location);
   const next = obj(r.nextEvent);
   const pl = num(r.priceLevel);
+  const openingHours = hours(r.openingHours);
+  const closesAt = str(r.closesAt);
+  const nextOpensAt = str(r.nextOpensAt);
+  // Route 128/129 send `openNow: false` for a venue with no hours at all: that is "unknown", not "closed".
+  const openNow = bool(r.openNow) === false && openingHours.length === 0 && !closesAt && !nextOpensAt ? null : bool(r.openNow);
   return {
     id: str(r.id) ?? "",
     slug: str(r.slug),
@@ -178,25 +219,25 @@ export function mapVenue(r: Raw): VenueCard {
     countryCode: str(r.countryCode),
     lat: num(r.lat) ?? num(loc?.lat),
     lng: num(r.lng) ?? num(loc?.lng),
-    coverImageUrl: str(r.coverImageUrl) ?? str(r.imageUrl),
-    logoUrl: str(r.logoUrl),
+    coverImageUrl: img(r.coverImageUrl) ?? img(r.imageUrl),
+    logoUrl: img(r.logoUrl),
     priceLevel: pl !== null && pl >= 1 && pl <= 4 ? pl : null,
     phone: str(r.phone),
     websiteUrl: str(r.websiteUrl),
     instagramHandle: str(r.instagramHandle),
     amenities: strList(r.amenities),
-    openingHours: hours(r.openingHours),
+    openingHours,
     openingHoursNote: str(r.openingHoursNote),
-    openNow: bool(r.openNow),
-    closesAt: str(r.closesAt),
-    nextOpensAt: str(r.nextOpensAt),
+    openNow,
+    closesAt,
+    nextOpensAt,
     rating: rating(r),
     followerCount: num(r.followerCount),
     eventsThisWeek: num(r.eventsThisWeek),
     eventsThisMonth: num(r.eventsThisMonth),
     hasEventNow: r.hasEventNow === true,
-    partyTypes: strList(r.partyTypes),
-    musicStyles: strList(r.musicStyles),
+    partyTypes: labels(strList(r.partyTypes)),
+    musicStyles: labels(strList(r.musicStyles)),
     organizerId: str(r.organizerId),
     nextEvent: next && str(next.id) ? { id: str(next.id) ?? "", slug: str(next.slug), title: str(next.title) ?? "", startsAt: str(next.startsAt) } : null,
     minAge: num(r.minAge),
@@ -220,8 +261,8 @@ export function mapOrganizer(r: Raw): Organizer {
     name: str(r.name) ?? "",
     tagline: str(r.tagline),
     about: htmlToPlainText(str(r.about)),
-    logoUrl: str(r.logoUrl),
-    coverImageUrl: str(r.coverImageUrl),
+    logoUrl: img(r.logoUrl),
+    coverImageUrl: img(r.coverImageUrl),
     establishedYear: num(r.establishedYear),
     isVerified: r.isVerified === true,
     city: str(r.city),
@@ -270,19 +311,19 @@ export function mapVoteList(v: unknown): VoteList {
     title: str(o.title),
     open: o.open !== false,
     items: listOf(v)
-      .map((t) => ({ id: str(t.trackId) ?? str(t.id) ?? "", title: str(t.title) ?? "", artistName: str(t.artistName) ?? "", voteCount: num(t.voteCount) ?? 0, artworkUrl: str(t.artworkUrl) }))
+      .map((t) => ({ id: str(t.trackId) ?? str(t.id) ?? "", title: str(t.title) ?? "", artistName: str(t.artistName) ?? "", voteCount: num(t.voteCount) ?? 0, artworkUrl: img(t.artworkUrl) }))
       .filter((t) => t.title)
       .sort((a, b) => b.voteCount - a.voteCount),
   };
 }
 
 export function mapMedia(r: Raw): MediaItem | null {
-  const url = str(r.url) ?? str(r.imageUrl);
+  const url = img(r.url) ?? img(r.imageUrl);
   if (!url) return null;
   return {
     id: str(r.id) ?? url,
     url,
-    thumbnailUrl: str(r.thumbnailUrl),
+    thumbnailUrl: img(r.thumbnailUrl),
     mediaType: str(r.mediaType) === "video" ? "video" : "image",
     caption: str(r.caption),
   };

@@ -4,7 +4,7 @@ import { getLocale, getT } from "@/i18n/server";
 import { SITE_URL } from "@/features/discovery/config";
 import { getVenue, resolveSlug } from "@/features/discovery/data";
 import { venueLine, type ExploreT } from "@/features/discovery/format";
-import { isUuid } from "@/features/discovery/map";
+import { decodeParam, isUuid } from "@/features/discovery/map";
 import { LoadError } from "@/features/discovery/pages/LoadError";
 import { VENUE_TABS, VenuePage, venueMetaDescription, type VenueTab } from "@/features/discovery/pages/VenuePage";
 import type { SearchParams } from "@/features/discovery/urls";
@@ -37,12 +37,15 @@ export default async function Page({ params, searchParams }: Props) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const { ref, res } = await load(slug);
   if (!ref || !res || res.status === "notFound" || (res.status !== "ok" && !isUuid(ref.id))) notFound();
-  if (!ref.isCurrent && ref.slug) permanentRedirect(`/venues/${encodeURIComponent(ref.slug)}`);
+  const keep = typeof sp.tab === "string" ? `?tab=${encodeURIComponent(sp.tab)}` : "";
+  if (!ref.isCurrent && ref.slug) permanentRedirect(`/venues/${encodeURIComponent(ref.slug)}${keep}`);
   if (res.status !== "ok") {
     const t = await getT("venuePage");
     return <LoadError backHref="/venues" backLabel={t("backToVenues")} />;
   }
   const v = res.data.venue;
+  // A uuid or another spelling of the slug answers 308 to the current slug (§ C.2).
+  if (v.slug && decodeParam(slug) !== v.slug) permanentRedirect(`/venues/${encodeURIComponent(v.slug)}${keep}`);
   const rawTab = typeof sp.tab === "string" ? sp.tab : "events";
   const tab: VenueTab = (VENUE_TABS as string[]).includes(rawTab) ? (rawTab as VenueTab) : "events";
   return <VenuePage data={res.data} tab={tab} path={`/venues/${encodeURIComponent(v.slug ?? v.id)}`} />;

@@ -140,6 +140,9 @@ export default defineMessages({
     vt_guinguette: "Guinguette",
     vt_taverne: "Tavern",
     vt_cabaret: "Cabaret",
+    vt_beach_club: "Beach club",
+    vt_open_air: "Open-air venue",
+    vt_cultural_center: "Cultural centre",
     vt_other: "Venue",
 
     // Amenities (API values)
@@ -329,6 +332,9 @@ export default defineMessages({
     vt_guinguette: "Guinguette",
     vt_taverne: "Taverne",
     vt_cabaret: "Cabaret",
+    vt_beach_club: "Beach club",
+    vt_open_air: "Lieu en plein air",
+    vt_cultural_center: "Centre culturel",
     vt_other: "Lieu",
 
     am_cloakroom: "Vestiaire",

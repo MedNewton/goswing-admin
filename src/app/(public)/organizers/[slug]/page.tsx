@@ -4,7 +4,7 @@ import { getT } from "@/i18n/server";
 import { SITE_URL } from "@/features/discovery/config";
 import { getOrganizer, resolveSlug } from "@/features/discovery/data";
 import { venueHref } from "@/features/discovery/format";
-import { isUuid } from "@/features/discovery/map";
+import { decodeParam, isUuid } from "@/features/discovery/map";
 import { LoadError } from "@/features/discovery/pages/LoadError";
 import { OrganizerPage } from "@/features/discovery/pages/OrganizerPage";
 
@@ -46,5 +46,7 @@ export default async function Page({ params }: Props) {
   // A venue's own organizer account is shown as the venue page (§ R.3).
   const venuePath = o.primaryVenue ? venueHref({ id: o.primaryVenue.id, slug: o.primaryVenue.slug }) : null;
   if (venuePath) permanentRedirect(venuePath);
+  // A uuid or another spelling of the slug answers 308 to the current slug (§ C.2).
+  if (o.slug && decodeParam(slug) !== o.slug) permanentRedirect(`/organizers/${encodeURIComponent(o.slug)}`);
   return <OrganizerPage data={res.data} path={`/organizers/${encodeURIComponent(o.slug ?? o.id)}`} />;
 }

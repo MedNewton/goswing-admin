@@ -4,7 +4,7 @@ import { getLocale, getT } from "@/i18n/server";
 import { SITE_URL } from "@/features/discovery/config";
 import { getEvent, resolveSlug } from "@/features/discovery/data";
 import type { ExploreT } from "@/features/discovery/format";
-import { isUuid } from "@/features/discovery/map";
+import { decodeParam, isUuid } from "@/features/discovery/map";
 import { EventPage, eventMetaDescription } from "@/features/discovery/pages/EventPage";
 import { LoadError } from "@/features/discovery/pages/LoadError";
 
@@ -44,5 +44,7 @@ export default async function Page({ params }: Props) {
     return <LoadError backHref="/events" backLabel={t("seeEvents")} />;
   }
   const e = res.data.event;
+  // A uuid or another spelling of the slug answers 308 to the current slug (§ C.2).
+  if (e.slug && decodeParam(slug) !== e.slug) permanentRedirect(`/events/${encodeURIComponent(e.slug)}`);
   return <EventPage data={res.data} canonicalPath={`/events/${encodeURIComponent(e.slug ?? e.id)}`} />;
 }

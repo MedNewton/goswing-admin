@@ -3,6 +3,7 @@ import { cache } from "react";
 import { anonApiCall, attempt, publicApiCall, type Attempt } from "@/lib/api/client";
 import { FALLBACK_CITIES } from "./config";
 import {
+  decodeParam,
   hasMore,
   isUuid,
   listOf,
@@ -17,6 +18,7 @@ import {
   mapTier,
   mapVenue,
   mapVoteList,
+  num,
   slugify,
   unwrap,
   type Raw,
@@ -65,19 +67,29 @@ function withQs(path: string, q: Q) {
 const anon = (path: string) => anonApiCall<unknown>(path, { revalidate: REVALIDATE, timeoutMs: 8000 });
 const pub = (path: string) => publicApiCall<unknown>(path, { revalidate: REVALIDATE, timeoutMs: 8000 });
 
+/** Every app list route refuses `limit` > 100 (`400 validation_failed`). */
+const APP_MAX_LIMIT = 100;
+const appLimit = (n: number) => Math.max(1, Math.min(APP_MAX_LIMIT, n));
+
+type Sourced = { res: Attempt<unknown>; fromApp: boolean };
+
 /**
  * App route first (when this server holds an API key), then the public route.
  * A JSON 404 from the app route is final; anything else falls through.
+ * `fromApp` tells the caller whether the app route answered (its filters,
+ * sort and counts are then server-side and must not be redone here).
  */
-async function appThenPublic(appPath: string | null, publicPath: string | null): Promise<Attempt<unknown>> {
+async function appThenPublic(appPath: string | null, publicPath: string | null, opts: { fallbackOnEmpty?: boolean } = {}): Promise<Sourced> {
   let first: Attempt<unknown> = { status: "missing" };
   if (appPath && hasKey()) {
     first = await attempt(() => anon(appPath));
-    if (first.status === "ok" || first.status === "notFound") return first;
+    if (first.status === "notFound") return { res: first, fromApp: true };
+    if (first.status === "ok" && !(opts.fallbackOnEmpty && publicPath && listOf(first.data).length === 0)) return { res: first, fromApp: true };
   }
-  if (!publicPath) return first;
+  if (!publicPath) return { res: first, fromApp: true };
   const second = await attempt(() => pub(publicPath));
-  return second.status === "ok" || second.status === "notFound" || first.status === "missing" ? second : first;
+  if (second.status === "ok" || second.status === "notFound" || first.status === "missing") return { res: second, fromApp: false };
+  return { res: first, fromApp: true };
 }
 
 const fold = (s: string | null | undefined) =>
@@ -105,7 +117,7 @@ export const getTags = cache(async (type: "party_type" | "music_style"): Promise
 
 /** Route 220: slug → id. Ids pass through; an unreachable resolver passes the slug on as the id. */
 export const resolveSlug = cache(async (type: "event" | "venue" | "organizer", param: string): Promise<{ id: string; slug: string | null; isCurrent: boolean } | null> => {
-  const value = decodeURIComponent(param);
+  const value = decodeParam(param);
   if (isUuid(value) || !hasKey()) return { id: value, slug: null, isCurrent: true };
   const r = await attempt(() => anon(`/v1/public/slugs/${type}/${enc(value)}`));
   if (r.status === "notFound") return null;
@@ -143,15 +155,28 @@ function queryWindow(q: EventQuery, now: Date): Window | null {
   return isWhen(q.when) ? windowFor(q.when, now) : null;
 }
 
+/**
+ * Over: `completed`, or past its end. App items without `endsAt` (routes 5, 32)
+ * count 4 h from the start, and a `live` event (e.g. a market running for
+ * weeks) is never over.
+ */
+function hasEnded(e: EventCard, now: Date) {
+  if (e.status === "live") return false;
+  if (e.status === "completed") return true;
+  const start = e.startsAt ? new Date(e.startsAt).getTime() : NaN;
+  const end = e.endsAt ? new Date(e.endsAt).getTime() : start + 4 * 3_600_000;
+  return Number.isFinite(end) && end < now.getTime();
+}
+
+const isShown = (e: EventCard, now: Date) => !!e.id && !!e.title && !hasEnded(e, now);
+
 function filterEvents(items: EventCard[], q: EventQuery, now: Date): EventCard[] {
   const w = queryWindow(q, now);
   const city = fold(q.city);
   const text = fold(q.q);
   const slugs = [...(q.party ?? []), ...(q.music ?? [])];
   const out = items.filter((e) => {
-    if (!e.id || !e.title) return false;
-    const end = e.endsAt ?? e.startsAt;
-    if (end && new Date(end).getTime() < now.getTime()) return false;
+    if (!isShown(e, now)) return false;
     if (city && fold(e.venueCity) !== city) return false;
     if (w && !overlaps(e.startsAt, e.endsAt, w)) return false;
     if (q.free && !e.isFree) return false;
@@ -166,7 +191,11 @@ function filterEvents(items: EventCard[], q: EventQuery, now: Date): EventCard[]
   return out;
 }
 
-/** Route 1 with the § C.1 filters, else route 116 (+ the same filters applied here). */
+/**
+ * Route 1 with the § C.1 filters, else route 116 (+ the same filters applied here).
+ * Route 1 filters, sorts and counts server-side (its `q` also matches line-up
+ * artists): its page is kept as sent.
+ */
 export async function listEvents(q: EventQuery, now = new Date()): Promise<Attempt<EventList>> {
   const w = queryWindow(q, now);
   const appPath = withQs("/v1/events", {
@@ -178,22 +207,24 @@ export async function listEvents(q: EventQuery, now = new Date()): Promise<Attem
     "partyTypes[]": q.party,
     "musicGenres[]": q.music,
     sort: q.sort === "popular" ? "popular" : q.sort === "price" ? "price" : "startsAt",
-    limit: q.limit,
+    limit: appLimit(q.limit),
   });
   const publicPath = withQs("/v1/public/events", { city: q.city, isFree: q.free ? true : undefined, search: q.q, limit: 100 });
-  const r = await appThenPublic(appPath, publicPath);
+  const { res: r, fromApp } = await appThenPublic(appPath, publicPath);
   if (r.status !== "ok") return r;
-  const all = filterEvents(listOf(r.data).map(mapEvent), q, now);
-  const total = typeof (r.data as Raw | null)?.totalCount === "number" ? ((r.data as Raw).totalCount as number) : null;
-  return {
-    status: "ok",
-    data: { items: all.slice(0, q.limit), total: total ?? all.length, hasMore: all.length > q.limit || hasMore(r.data) },
-  };
+  const mapped = listOf(r.data).map(mapEvent);
+  if (fromApp) {
+    const items = mapped.filter((e) => isShown(e, now));
+    const total = num((r.data as Raw | null)?.totalCount);
+    return { status: "ok", data: { items: items.slice(0, q.limit), total: total ?? items.length, hasMore: items.length > q.limit || hasMore(r.data) } };
+  }
+  const all = filterEvents(mapped, q, now);
+  return { status: "ok", data: { items: all.slice(0, q.limit), total: all.length, hasMore: all.length > q.limit } };
 }
 
-/** Route 117 ("featured" = events with a hero image), kept to the city and upcoming. */
+/** Route 117 ("featured" = events with a hero image; `limit` max 20), kept to the city and upcoming. */
 export async function getFeaturedEvents(city: string | null, limit = 2): Promise<EventCard[]> {
-  const r = await attempt(() => pub(withQs("/v1/public/events/featured", { limit: 24 })));
+  const r = await attempt(() => pub(withQs("/v1/public/events/featured", { limit: 20 })));
   if (r.status !== "ok") return [];
   return filterEvents(listOf(r.data).map(mapEvent), { city, limit }, new Date())
     .filter((e) => e.imageUrl)
@@ -259,9 +290,9 @@ export async function getVoteList(eventId: string): Promise<VoteList | null> {
   return v.open && v.items.length ? v : null;
 }
 
-/** Route 5, else 120. */
+/** Route 5, else 120 (also when route 5 has nothing: it is often empty where 120 is not). */
 export async function getSimilarEvents(eventId: string, limit = 3): Promise<EventCard[]> {
-  const r = await appThenPublic(withQs(`/v1/events/${enc(eventId)}/similar`, { limit }), withQs(`/v1/public/events/${enc(eventId)}/similar`, { limit }));
+  const { res: r } = await appThenPublic(withQs(`/v1/events/${enc(eventId)}/similar`, { limit }), withQs(`/v1/public/events/${enc(eventId)}/similar`, { limit }), { fallbackOnEmpty: true });
   if (r.status !== "ok") return [];
   return filterEvents(listOf(r.data).map(mapEvent), { limit }, new Date())
     .filter((e) => e.id !== eventId)
@@ -276,14 +307,17 @@ export type VenueTypeFilter = "club" | "bar" | "rooftop" | "jazz" | "concert_hal
 export const VENUE_TYPE_FILTERS: readonly VenueTypeFilter[] = ["club", "bar", "rooftop", "jazz", "concert_hall", "brunch", "live"];
 export type VenueSort = "rating" | "events";
 
-/** How each chip maps onto route 128 (§ C.5: "Jazz bar", "Brunch", "Live music" are not venue types). */
-const TYPE_QUERY: Record<VenueTypeFilter, Q> = {
+/**
+ * How each chip maps onto route 128 (§ C.5: "Jazz bar", "Brunch", "Live music" are not venue types).
+ * Route 128 has no `partyTypes[]` filter (it ignores it), so "Brunch" is filtered here only.
+ */
+const TYPE_QUERY: Record<VenueTypeFilter, Q | null> = {
   club: { "venueTypes[]": ["club"] },
   bar: { "venueTypes[]": ["bar", "pub", "lounge"] },
   rooftop: { "venueTypes[]": ["rooftop"] },
   concert_hall: { "venueTypes[]": ["concert_hall"] },
   jazz: { "musicGenres[]": ["jazz"] },
-  brunch: { "partyTypes[]": ["brunch"] },
+  brunch: null,
   live: { "musicGenres[]": ["live"] },
 };
 
@@ -309,23 +343,35 @@ function matchesType(v: VenueCard, type: VenueTypeFilter) {
 export type VenueQuery = { city?: string | null; q?: string | null; type?: VenueTypeFilter | null; openNow?: boolean; sort?: VenueSort; limit: number };
 export type VenueList = { items: VenueCard[]; hasMore: boolean; openNowUnknown: boolean };
 
+/**
+ * Route 128 (filters, `openAt` and sort server-side), else route 121 with the
+ * filters applied here. The type chip is re-checked here in both cases.
+ */
 export async function listVenues(q: VenueQuery): Promise<Attempt<VenueList>> {
+  const typeQuery = q.type ? TYPE_QUERY[q.type] : null;
+  const localType = !!q.type && !typeQuery;
   const appPath = withQs("/v1/venues", {
     city: q.city,
     q: q.q,
-    ...(q.type ? TYPE_QUERY[q.type] : {}),
+    ...(typeQuery ?? {}),
     openAt: q.openNow ? new Date().toISOString() : undefined,
     sort: q.sort === "events" ? "events_this_week" : "rating",
-    limit: q.limit,
+    // A chip filtered only here needs a wider page to fill one.
+    limit: appLimit(localType ? APP_MAX_LIMIT : q.limit),
   });
   const publicPath = withQs("/v1/public/venues", { city: q.city, search: q.q, limit: 100 });
-  const r = await appThenPublic(appPath, publicPath);
+  const { res: r, fromApp } = await appThenPublic(appPath, publicPath);
   if (r.status !== "ok") return r;
+  const all = listOf(r.data)
+    .map(mapVenue)
+    .filter((v) => v.id && v.name);
+  if (fromApp) {
+    const items = q.type ? all.filter((v) => matchesType(v, q.type!)) : all;
+    return { status: "ok", data: { items: items.slice(0, q.limit), hasMore: items.length > q.limit || (!localType && hasMore(r.data)), openNowUnknown: false } };
+  }
   const city = fold(q.city);
   const text = fold(q.q);
-  let items = listOf(r.data)
-    .map(mapVenue)
-    .filter((v) => v.id && v.name)
+  let items = all
     .filter((v) => !city || fold(v.city) === city)
     .filter((v) => !text || fold(`${v.name} ${v.area ?? ""} ${v.city ?? ""} ${v.musicStyles.join(" ")}`).includes(text))
     .filter((v) => !q.type || matchesType(v, q.type));
@@ -333,7 +379,7 @@ export async function listVenues(q: VenueQuery): Promise<Attempt<VenueList>> {
   if (q.openNow && !openNowUnknown) items = items.filter((v) => v.openNow === true);
   if (q.sort === "events") items.sort((a, b) => (b.eventsThisWeek ?? b.eventsThisMonth ?? 0) - (a.eventsThisWeek ?? a.eventsThisMonth ?? 0));
   else items.sort((a, b) => (b.rating?.average ?? 0) - (a.rating?.average ?? 0) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0));
-  return { status: "ok", data: { items: items.slice(0, q.limit), hasMore: items.length > q.limit || hasMore(r.data), openNowUnknown } };
+  return { status: "ok", data: { items: items.slice(0, q.limit), hasMore: items.length > q.limit, openNowUnknown } };
 }
 
 /** Route 136 "Best places this week" (already anonymous). */
@@ -345,20 +391,27 @@ export async function getBestPlaces(city: string, limit = 3): Promise<Attempt<Ra
 
 export type VenuePage = { venue: VenueCard; organizer: Organizer | null };
 
-/** Route 129, else 122. */
+/** Route 129 (+ 28 for the "run by" name: 129 only sends `organizerId`), else 122 (`{ venue, organizer }`). */
 export const getVenue = cache(async (id: string): Promise<Attempt<VenuePage>> => {
-  const r = await appThenPublic(`/v1/venues/${enc(id)}`, `/v1/public/venues/${enc(id)}`);
+  const { res: r, fromApp } = await appThenPublic(`/v1/venues/${enc(id)}`, `/v1/public/venues/${enc(id)}`);
   if (r.status !== "ok") return r;
   const data = r.data as Raw;
-  const org = data.organizer && typeof data.organizer === "object" && "venue" in data ? mapOrganizer(data.organizer as Raw) : null;
+  let org = data.organizer && typeof data.organizer === "object" && "venue" in data ? mapOrganizer(data.organizer as Raw) : null;
   const venue = mapVenue(unwrap(data, "venue"));
   if (!venue.id) return { status: "notFound" };
+  if (fromApp && !org && venue.organizerId) {
+    const o = await attempt(() => anon(`/v1/organizers/${enc(venue.organizerId!)}`));
+    if (o.status === "ok") {
+      const mapped = mapOrganizer(o.data as Raw);
+      org = mapped.id && mapped.name ? mapped : null;
+    }
+  }
   return { status: "ok", data: { venue, organizer: org } };
 });
 
 /** Route 130 (upcoming), else 123. */
 export async function getVenueEvents(venueId: string, limit = 12): Promise<Attempt<EventCard[]>> {
-  const r = await appThenPublic(withQs(`/v1/venues/${enc(venueId)}/events`, { when: "upcoming", limit }), `/v1/public/venues/${enc(venueId)}/events`);
+  const { res: r } = await appThenPublic(withQs(`/v1/venues/${enc(venueId)}/events`, { when: "upcoming", limit: appLimit(limit) }), `/v1/public/venues/${enc(venueId)}/events`);
   if (r.status !== "ok") return r;
   return { status: "ok", data: filterEvents(listOf(r.data).map(mapEvent), { limit }, new Date()).slice(0, limit) };
 }
@@ -409,8 +462,8 @@ export const getOrganizer = cache(async (id: string): Promise<Attempt<OrganizerP
 
 /** Route 32 (`when`, `expand=details`), else 125 (upcoming only: `null` for past). */
 export async function getOrganizerEvents(organizerId: string, when: "upcoming" | "past", limit = 12): Promise<EventCard[] | null> {
-  const appPath = withQs(`/v1/organizers/${enc(organizerId)}/events`, { when, expand: "details", limit });
-  const r = await appThenPublic(appPath, when === "upcoming" ? withQs(`/v1/public/organizers/${enc(organizerId)}/events`, { limit }) : null);
+  const appPath = withQs(`/v1/organizers/${enc(organizerId)}/events`, { when, expand: "details", limit: appLimit(limit) });
+  const { res: r } = await appThenPublic(appPath, when === "upcoming" ? withQs(`/v1/public/organizers/${enc(organizerId)}/events`, { limit }) : null);
   if (r.status !== "ok") return when === "past" ? null : [];
   const items = listOf(r.data).map(mapEvent).filter((e) => e.id && e.title);
   if (when === "past") return items.sort((a, b) => (b.startsAt ?? "").localeCompare(a.startsAt ?? "")).slice(0, limit);
