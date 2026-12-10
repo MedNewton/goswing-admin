@@ -15,7 +15,7 @@ import { AddressSearch } from "../AddressSearch";
 import { useErrorText } from "../feedback";
 import { weekdayNames } from "../hours";
 import type { AdminVenue, GalleryItem, HouseRule, OpeningException, OpeningHour, Tag } from "../types";
-import { DAYS, VENUE_CATEGORIES, toCategory } from "../types";
+import { DAYS, VENUE_CATEGORIES, humanizeType, toCategory } from "../types";
 import { GoogleCard } from "./GoogleCard";
 import { DeactivateBlock, EditLayout, EditSection, GalleryEditor, Grid, ImageField, isEmail, isUrlish, RefundEditor, RulesEditor, SaveBar, SOCIALS, SummaryChips, TagGroups, useLeaveGuard, VerificationBlock } from "./kit";
 
@@ -114,7 +114,7 @@ export function VenueEditForm({ venue, gallery, catalog, isOwner, canManageGoogl
       <SummaryChips
         items={[
           { label: t("sumLocation"), value: [f.area, f.city].filter(Boolean).join(", ") || null },
-          { label: t("sumCategory"), value: cat ? t(`cat_${cat}`) : f.venueType },
+          { label: t("sumCategory"), value: cat ? t(`cat_${cat}`) : humanizeType(f.venueType) },
           { label: t("sumCapacity"), value: f.capacity ? String(f.capacity) : null },
           { label: t("sumEntry"), value: f.entryPolicy === "paid_on_event_nights" ? t("entryPaid") : f.entryPolicy === "depends_on_event" ? t("entryDepends") : null },
           { label: t("sumTags"), value: f.tags.length ? String(f.tags.length) : null },
@@ -137,7 +137,7 @@ export function VenueEditForm({ venue, gallery, catalog, isOwner, canManageGoogl
           <Grid>
             <Input label={t("venueName")} value={f.name} maxLength={200} required onChange={(e) => set("name", e.target.value)} error={err("name")} />
             <Select label={t("mainCategory")} value={cat ?? f.venueType ?? ""} onChange={(e) => set("venueType", e.target.value || null)}>
-              {!cat && f.venueType ? <option value={f.venueType}>{f.venueType}</option> : null}
+              {!cat && f.venueType ? <option value={f.venueType}>{humanizeType(f.venueType)}</option> : null}
               {!f.venueType ? <option value="">{t("choose")}</option> : null}
               {VENUE_CATEGORIES.map((k) => (
                 <option key={k} value={k}>

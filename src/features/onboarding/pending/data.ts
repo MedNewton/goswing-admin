@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { adminApiCall, attempt, type Attempt } from "@/lib/api/client";
+import { personName } from "@/workspace/names";
 
 export type TaskStatus = "todo" | "in_progress" | "in_review" | "done";
 export type TaskKey = "verification" | "payout" | "team" | "page";
@@ -70,21 +71,25 @@ export const loadSetup = cache(async (): Promise<Attempt<Setup>> => {
 export type TeamMember = { memberId: string; displayName: string; email: string | null; phone: string | null; avatarUrl: string | null; role: "owner" | "admin" | "member"; permissions: string[]; isYou: boolean };
 
 export async function loadTeam(): Promise<Attempt<TeamMember[]>> {
-  type Raw = { items?: Partial<TeamMember>[] };
+  type Raw = { items?: (Partial<Omit<TeamMember, "role">> & { userId?: string | null; role?: string | null; memberRole?: string | null })[] };
   const r = await attempt(() => adminApiCall<Raw>("/v1/admin/team"));
   if (r.status !== "ok") return r;
   return {
     status: "ok",
-    data: (r.data.items ?? []).map((m, i) => ({
-      memberId: m.memberId ?? String(i),
-      displayName: m.displayName ?? "",
-      email: m.email ?? null,
-      phone: m.phone ?? null,
-      avatarUrl: m.avatarUrl ?? null,
-      role: m.role === "owner" || m.role === "admin" ? m.role : "member",
-      permissions: Array.isArray(m.permissions) ? m.permissions : [],
-      isYou: !!m.isYou,
-    })),
+    data: (r.data.items ?? []).map((m, i) => {
+      // Route 109: `memberRole` is the owner / admin / member role; `role` may still hold the legacy value.
+      const role = m.memberRole ?? m.role;
+      return {
+        memberId: m.memberId ?? String(i),
+        displayName: personName(m.displayName, m.userId) ?? "",
+        email: m.email ?? null,
+        phone: m.phone ?? null,
+        avatarUrl: m.avatarUrl ?? null,
+        role: role === "owner" || role === "admin" ? role : "member",
+        permissions: Array.isArray(m.permissions) ? m.permissions : [],
+        isYou: !!m.isYou,
+      };
+    }),
   };
 }
 

@@ -7,8 +7,8 @@ import { EventsSection, Hero, heroLink, MapPreview, Overline, Pill, RatingCard, 
 import { PhotoCarousel } from "@/features/venues/PhotoCarousel";
 import { ReactivateButton } from "@/features/venues/Reactivate";
 import { ShareButton } from "@/features/venues/ShareButton";
-import { socialUrl, toCategory, websiteLabel } from "@/features/venues/types";
-import { addressLine, OpenState, VenueLogo, VenueStatusBadge } from "@/features/venues/VenueCard";
+import { humanizeType, socialUrl, toCategory, websiteLabel } from "@/features/venues/types";
+import { addressLine, hasOpenState, OpenState, VenueLogo, VenueStatusBadge } from "@/features/venues/VenueCard";
 import { formatNumber, formatRelative } from "@/i18n/format";
 import { getLocale, getT } from "@/i18n/server";
 import { cn } from "@/ui/cn";
@@ -48,6 +48,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
   const tz = v.timezone ?? ws.partner.timezone;
   const n = (x: number | null | undefined) => (x === null || x === undefined ? "—" : formatNumber(x, locale));
   const cat = toCategory(v.venueType);
+  const catLabel = cat ? t(`cat_${cat}`) : humanizeType(v.venueType);
 
   // Rating: all sources (§ I.7 ratingAll), else GooSwing venue reviews.
   const goswing = s?.rating ?? v.rating;
@@ -71,7 +72,8 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
   const pillTone = (type: string): "brand" | "live" | "neutral" => (type === "music_style" ? "live" : type === "category" || type === "party_type" ? "brand" : "neutral");
   const today = todayIn(tz);
   const names = weekdayNames(locale);
-  const rows = v.openingHours ? weekRows(v.openingHours) : null;
+  // An empty list means "not set yet" (route 231 lists it under `page.missing`), not "closed every day".
+  const rows = v.openingHours?.length ? weekRows(v.openingHours) : null;
   const fullAddress = [v.addressLine1, [v.postalCode, v.city].filter(Boolean).join(" "), v.countryCode === "FR" ? t("countryFR") : v.countryCode === "MA" ? t("countryMA") : null].filter(Boolean).join(", ");
   const directions = v.lat !== null && v.lng !== null ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : fullAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${v.name}, ${fullAddress}`)}` : null;
 
@@ -121,12 +123,12 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
           <span className="flex min-w-0 flex-col gap-1.5">
             <span className="flex flex-wrap items-center gap-2.5">
               <h1 className="m-0 min-w-0 break-words text-[30px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[40px]">{v.name}</h1>
-              {cat ? <span className="whitespace-nowrap rounded-full bg-white/15 px-3 py-[5px] text-[13px] font-extrabold">{t(`cat_${cat}`)}</span> : null}
+              {catLabel ? <span className="whitespace-nowrap rounded-full bg-white/15 px-3 py-[5px] text-[13px] font-extrabold">{catLabel}</span> : null}
               <VenueStatusBadge venue={v} />
             </span>
             <span className="text-[15px] text-[#D8D3E8]">
               {[addressLine(v) || null, v.capacity ? t("capacityN", { n: n(v.capacity) }) : null].filter(Boolean).join(" · ")}
-              {v.openNow !== null ? " · " : ""}
+              {hasOpenState(v) ? " · " : ""}
               <OpenState venue={v} locale={locale} timeZone={tz} className="text-[15px] text-[#D8D3E8]" />
             </span>
           </span>
@@ -144,9 +146,9 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
         </SectionCard>
         <SectionCard>
           <Overline>{t("tagsCaps")}</Overline>
-          {tags.length > 0 || cat || v.minAge ? (
+          {tags.length > 0 || catLabel || v.minAge ? (
             <span className="flex flex-wrap gap-1.5">
-              {cat ? <Pill tone="brand">{t(`cat_${cat}`)}</Pill> : null}
+              {catLabel ? <Pill tone="brand">{catLabel}</Pill> : null}
               {tags.map((g) => (
                 <Pill key={g.id} tone={pillTone(g.type)}>
                   {g.label}

@@ -214,7 +214,11 @@ export function normalizeDetail(raw: unknown): EventDetail {
   const root = obj(raw) ?? {};
   const e = obj(root.event) ?? root;
   const merged: Raw = { ...e };
-  const v = obj(e.venue) ?? obj(root.venue);
+  // Route 76 sends a short `event.venue` ({id, name, city, registered, googlePlaceId}) and the full
+  // venue (address, capacity, venueType, location, timezone) at the response root: read both.
+  const ev = obj(e.venue);
+  const rv = e === root ? null : obj(root.venue);
+  const v = ev || rv ? { ...(rv ?? {}), ...(ev ?? {}) } : null;
   if (v && !obj(merged.venue)) merged.venue = v;
   const base = normalizeListItem(merged);
   const loc = obj(v?.location);

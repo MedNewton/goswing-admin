@@ -1,6 +1,7 @@
 import "server-only";
 
 import { adminApiCall, attempt, type Attempt } from "@/lib/api/client";
+import { personName } from "@/workspace/names";
 import { arr, bool, items, num, obj, rating, str, type Obj } from "./read";
 import type {
   AdminVenue,
@@ -319,7 +320,7 @@ export async function getTeamPreview(): Promise<TeamPreview | null> {
   if (r.status !== "ok") return null;
   const list = items(r.data).map((m) => {
     const o: Obj = obj(m);
-    return { name: str(o.displayName) ?? str(o.email) ?? "?", avatarUrl: str(o.avatarUrl) };
+    return { name: personName(str(o.displayName), str(o.userId)) ?? str(o.email) ?? "?", avatarUrl: str(o.avatarUrl) };
   });
   return { count: list.length, members: list };
 }

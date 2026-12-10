@@ -3,9 +3,9 @@ import Link from "next/link";
 import type { Locale } from "@/i18n/define";
 import { formatDate, formatNumber } from "@/i18n/format";
 import { getT } from "@/i18n/server";
-import { initials } from "@/ui/Avatar";
+import { initialsOf } from "@/workspace/names";
 import { cn } from "@/ui/cn";
-import { toCategory, type AdminVenue } from "./types";
+import { humanizeType, toCategory, type AdminVenue } from "./types";
 
 export async function VenueStatusBadge({ venue, className }: { venue: AdminVenue; className?: string }) {
   const t = await getT("wsVenues");
@@ -25,12 +25,16 @@ export async function VenueStatusBadge({ venue, className }: { venue: AdminVenue
   return <span className={cn("inline-flex h-7 max-w-full items-center whitespace-nowrap rounded-full px-3 text-xs font-extrabold", tone, className)}>{label}</span>;
 }
 
+/** Whether OpenState shows anything: not when openNow is unknown, nor when no hours are set (live: openNow false, opensAt null). */
+export const hasOpenState = (v: Pick<AdminVenue, "openNow" | "opensAt" | "openingHours">) => v.openNow === true || (v.openNow === false && (!!v.opensAt || !!v.openingHours?.length));
+
 /** "Open · until 05:00" (green) / "Opens at 18:00" (amber), from the server's openNow. */
 export async function OpenState({ venue, locale, timeZone, className }: { venue: AdminVenue; locale: Locale; timeZone: string; className?: string }) {
   const t = await getT("wsVenues");
   const tz = venue.timezone ?? timeZone;
   if (venue.openNow === true)
     return <span className={cn("text-[13px] font-bold text-success", className)}>{venue.closesAt ? t("openUntil", { time: formatDate(venue.closesAt, "time", locale, tz) }) : t("openNow")}</span>;
+  if (!hasOpenState(venue)) return null;
   if (venue.openNow === false)
     return <span className={cn("text-[13px] font-bold text-warning", className)}>{venue.opensAt ? t("opensAt", { time: formatDate(venue.opensAt, "time", locale, tz) }) : t("closedNow")}</span>;
   return null;
@@ -41,7 +45,7 @@ export function VenueLogo({ venue, size }: { venue: Pick<AdminVenue, "name" | "l
   if (venue.logoUrl) return <img src={venue.logoUrl} alt="" style={style} className="shrink-0 rounded-full border-4 border-white bg-white object-cover" />;
   return (
     <span aria-hidden style={{ ...style, fontSize: Math.round(size * 0.3) }} className="flex shrink-0 items-center justify-center rounded-full border-4 border-white bg-wine font-extrabold text-white">
-      {initials(venue.name)}
+      {initialsOf(venue.name)}
     </span>
   );
 }
@@ -54,6 +58,7 @@ export function addressLine(v: AdminVenue) {
 export async function VenueCard({ venue, locale, timeZone }: { venue: AdminVenue; locale: Locale; timeZone: string }) {
   const t = await getT("wsVenues");
   const cat = toCategory(venue.venueType);
+  const catLabel = cat ? t(`cat_${cat}`) : humanizeType(venue.venueType);
   const stat = (value: string, label: string) => (
     <span className="flex min-w-0 flex-col rounded-[14px] bg-bg p-2.5">
       <span className="truncate text-lg font-extrabold tabular">{value}</span>
@@ -74,7 +79,7 @@ export async function VenueCard({ venue, locale, timeZone }: { venue: AdminVenue
       <span className="flex min-w-0 flex-col gap-1.5 px-5 pb-5 pt-[38px]">
         <span className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="min-w-0 truncate text-xl font-extrabold">{venue.name}</span>
-          {cat ? <span className="shrink-0 whitespace-nowrap rounded-full bg-brand-soft px-2.5 py-1 text-xs font-extrabold text-brand-ink">{t(`cat_${cat}`)}</span> : null}
+          {catLabel ? <span className="shrink-0 whitespace-nowrap rounded-full bg-brand-soft px-2.5 py-1 text-xs font-extrabold text-brand-ink">{catLabel}</span> : null}
         </span>
         {addressLine(venue) ? <span className="truncate text-sm text-muted">{addressLine(venue)}</span> : null}
         <OpenState venue={venue} locale={locale} timeZone={timeZone} />

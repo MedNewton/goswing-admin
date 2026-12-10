@@ -50,7 +50,7 @@ type Raw = {
   ratingBySource?: { source?: string; average?: number | null; count?: number | null }[];
 };
 
-function mapTonight(x: Record<string, unknown>): TonightEvent | null {
+function mapTonight(x: Record<string, unknown>, currency: string): TonightEvent | null {
   if (typeof x.eventId !== "string") return null;
   const gl = x.guestList as { used?: number; capacity?: number } | null | undefined;
   return {
@@ -67,11 +67,25 @@ function mapTonight(x: Record<string, unknown>): TonightEvent | null {
     doorRevenueCents: num(x.doorRevenueCents),
     guestList: gl && typeof gl.used === "number" && typeof gl.capacity === "number" ? { used: gl.used, capacity: gl.capacity } : null,
     liveVotes: num(x.liveVotes),
-    currency: str(x.currency)?.trim() ?? "EUR",
+    currency: str(x.currency)?.trim() ?? currency,
   };
 }
 
-const fromEvent = (e: EventOption): TonightEvent => ({
+/**
+ * The live route 343 sends no `startsAt` and no `capacity` on tonight items (the spec
+ * has `doorsOpenAt` / `endsAt`): take them from the route 75 event when we have it.
+ */
+function withEvent(x: TonightEvent, events: EventOption[]): TonightEvent {
+  const e = events.find((ev) => ev.id === x.eventId);
+  return {
+    ...x,
+    startsAt: x.startsAt ?? e?.startsAt ?? x.doorsOpenAt,
+    capacity: x.capacity ?? e?.capacity ?? null,
+    venueName: x.venueName ?? e?.venueName ?? null,
+  };
+}
+
+const fromEvent = (e: EventOption, currency: string): TonightEvent => ({
   eventId: e.id,
   title: e.title,
   venueName: e.venueName,
@@ -85,14 +99,14 @@ const fromEvent = (e: EventOption): TonightEvent => ({
   doorRevenueCents: null,
   guestList: null,
   liveVotes: null,
-  currency: "EUR",
+  currency,
 });
 
 /**
  * Home data: route 343 when deployed, plus route 75 (upcoming events) and
  * route 90 (latest bookings). Without 343, KPIs are rebuilt from 75 / 90 / 114.
  */
-export async function loadDashboard(): Promise<Attempt<Dashboard>> {
+export async function loadDashboard(partnerCurrency: string): Promise<Attempt<Dashboard>> {
   const now = Date.now();
   const [dash, eventsRes, latestRes] = await Promise.all([
     attempt(() => adminApiCall<Raw>("/v1/admin/dashboard", { query: { liveAt: new Date(now).toISOString(), days: 30 } })),
@@ -109,7 +123,10 @@ export async function loadDashboard(): Promise<Attempt<Dashboard>> {
   if (dash.status === "ok") {
     const d = dash.data;
     const k = d.kpis ?? {};
-    const tonight = (d.tonight ?? []).map(mapTonight).filter((x): x is TonightEvent => x !== null);
+    const tonight = (d.tonight ?? [])
+      .map((x) => mapTonight(x, partnerCurrency))
+      .filter((x): x is TonightEvent => x !== null)
+      .map((x) => withEvent(x, events));
     return {
       status: "ok",
       data: {
@@ -124,7 +141,7 @@ export async function loadDashboard(): Promise<Attempt<Dashboard>> {
               valueCents: num(d.revenue.valueCents),
               previousCents: num(d.revenue.previousCents),
               daily: (d.revenue.daily ?? []).filter((p): p is { date: string; cents: number } => typeof p.date === "string" && typeof p.cents === "number"),
-              currency: str(d.revenue.currency)?.trim() ?? "EUR",
+              currency: str(d.revenue.currency)?.trim() ?? partnerCurrency,
             }
           : null,
         ratingBySource: (d.ratingBySource ?? []).filter((s) => typeof s.source === "string").map((s) => ({ source: s.source ?? "", average: num(s.average), count: num(s.count) })),
@@ -144,7 +161,7 @@ export async function loadDashboard(): Promise<Attempt<Dashboard>> {
 
   let revenue: Dashboard["revenue"] = null;
   if (recent) {
-    const currency = recent[0]?.currency ?? "EUR";
+    const currency = recent[0]?.currency ?? partnerCurrency;
     const byDay = new Map<string, number>();
     for (let i = 29; i >= 0; i--) byDay.set(new Date(now - i * 86400_000).toISOString().slice(0, 10), 0);
     for (const r of recent) {
@@ -162,7 +179,7 @@ export async function loadDashboard(): Promise<Attempt<Dashboard>> {
       checkedIn: { value: null, showUpRate: null },
       upcoming: { value: eventsRes.status === "ok" ? future.length : null, nextStartsAt: future[0]?.startsAt ?? null },
       rating: { average: avg && avg > 0 ? avg : null, count: null, sourcesCount: null },
-      tonight: events.filter((e) => isTonight(e, now) && endOf(e) > now).map(fromEvent),
+      tonight: events.filter((e) => isTonight(e, now) && endOf(e) > now).map((e) => fromEvent(e, partnerCurrency)),
       revenue,
       ratingBySource: [],
       upcomingEvents,

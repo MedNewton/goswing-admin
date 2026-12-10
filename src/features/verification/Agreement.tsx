@@ -25,10 +25,12 @@ type Props = {
   role: "owner" | "admin" | "member";
   /** Route 234 missing: show the agreement, but signing can't happen yet. */
   unavailable: boolean;
+  /** Partner time zone for the dates shown. */
+  timeZone?: string;
 };
 
 /** "Partner agreement" card + read & sign dialog (routes 238, 239, 240). */
-export function Agreement({ meta, agreement, legalName, signerDefault, role, unavailable }: Props) {
+export function Agreement({ meta, agreement, legalName, signerDefault, role, unavailable, timeZone }: Props) {
   const t = useT("wsVerification");
   const locale = useLocale();
   const toast = useToast();
@@ -46,7 +48,7 @@ export function Agreement({ meta, agreement, legalName, signerDefault, role, una
   const party = legalName ?? t("agrYourCompany");
   const effective = agreement?.effectiveAt ?? meta?.effectiveAt ?? null;
   const metaLine = [
-    version ? (effective ? t("agrMetaDate", { version, date: formatDate(effective, "dayShort", locale) }) : t("agrMeta", { version })) : null,
+    version ? (effective ? t("agrMetaDate", { version, date: formatDate(effective, "dayShort", locale, timeZone) }) : t("agrMeta", { version })) : null,
     meta?.sectionCount ? t("agrSections", { count: meta.sectionCount }) : null,
     meta?.readingMinutes ? t("agrMinutes", { count: meta.readingMinutes }) : null,
   ]
@@ -135,7 +137,7 @@ export function Agreement({ meta, agreement, legalName, signerDefault, role, una
         <div className="flex flex-wrap items-center gap-3 rounded-panel bg-success-soft p-4">
           <CheckCircle2 size={22} className="shrink-0 text-success" aria-hidden />
           <span className="flex min-w-0 flex-1 basis-[220px] flex-col">
-            <b className="text-sm text-ink">{t("signedBy", { name: sig.signerName, title: sig.signerTitle, date: formatDate(sig.signedAt, "dayTime", locale) })}</b>
+            <b className="text-sm text-ink">{t("signedBy", { name: sig.signerName, title: sig.signerTitle, date: formatDate(sig.signedAt, "dayTime", locale, timeZone) })}</b>
             <span className="text-[13px] text-muted">{t("signedVersion", { version: sig.version })}</span>
           </span>
           {sig.signedPdfAvailable ? (
@@ -188,7 +190,7 @@ export function Agreement({ meta, agreement, legalName, signerDefault, role, una
           {signed && sig?.signedAt ? (
             <div className="flex items-center gap-2 text-sm font-bold text-success">
               <CheckCircle2 size={18} aria-hidden />
-              {t("signedBy", { name: sig.signerName, title: sig.signerTitle, date: formatDate(sig.signedAt, "dayTime", locale) })}
+              {t("signedBy", { name: sig.signerName, title: sig.signerTitle, date: formatDate(sig.signedAt, "dayTime", locale, timeZone) })}
             </div>
           ) : (
             <div className="flex flex-col gap-3">

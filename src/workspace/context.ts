@@ -3,6 +3,7 @@ import "server-only";
 import { auth } from "@clerk/nextjs/server";
 import { cache } from "react";
 import { adminApiCall, attempt, attemptOr } from "@/lib/api/client";
+import { cleanInitials, initialsOf, personName } from "./names";
 
 /**
  * Who is using the workspace and as which partner.
@@ -11,7 +12,8 @@ import { adminApiCall, attempt, attemptOr } from "@/lib/api/client";
  * has a fallback:
  *   - no `membership` → role mapped from the legacy role (§ F.6);
  *   - no `verificationStatus` → "verified" (existing partners are grandfathered);
- *   - no `partnerType` → "organizer".
+ *   - no `partnerType` → "organizer";
+ *   - no `timezone` (the live server sends `null`) → see `partnerTimeZone()`.
  */
 
 export type PartnerType = "venue" | "organizer";
@@ -63,7 +65,7 @@ type RawContext = {
   userId: string;
   role?: "admin" | "dj" | "entrance_manager" | "finance_manager";
   needsOnboarding?: boolean;
-  organizer?: { id: string; name: string; email: string | null } | null;
+  organizer?: { id: string; name: string; email: string | null; partnerType?: PartnerType } | null;
   user?: { displayName?: string; email?: string | null; avatarUrl?: string | null } | null;
   onboarding?: { step?: number | null } | null;
   pendingInvitationCount?: number;
@@ -74,7 +76,7 @@ type RawContext = {
     logoUrl?: string | null;
     partnerType?: PartnerType;
     currency?: string;
-    timezone?: string;
+    timezone?: string | null;
     verificationStatus?: VerificationStatus;
     submittedAt?: string | null;
     agreement?: { mustAccept?: boolean; acceptBy?: string | null } | null;
@@ -96,9 +98,34 @@ function legacyRole(role: RawContext["role"]): { role: MemberRole; permissions: 
   }
 }
 
-function initialsOf(name: string) {
-  const p = name.trim().split(/\s+/);
-  return ((p[0]?.[0] ?? "") + (p.length > 1 ? (p[p.length - 1]?.[0] ?? "") : "")).toUpperCase() || "?";
+function validZone(tz: unknown): string | null {
+  if (typeof tz !== "string" || tz.trim() === "") return null;
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: tz });
+    return tz;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Time zone used to show the partner's dates. Route 60 should send
+ * `activePartner.timezone`, but the live server sends `null`. Fallbacks, in order:
+ *   1. the partner's first active venue (route 81, venue partners): where its events happen;
+ *   2. the user's own setting (`/v1/me/settings.timeZone`, § S.3);
+ *   3. UTC (never a guessed city).
+ */
+async function partnerTimeZone(sent: string | null | undefined, partnerType: PartnerType): Promise<string> {
+  const direct = validZone(sent);
+  if (direct) return direct;
+  if (partnerType === "venue") {
+    const venues = await attemptOr(() => adminApiCall<{ items?: { timezone?: string | null; isActive?: boolean }[] }>("/v1/admin/venues"), { items: [] });
+    const list = Array.isArray(venues.items) ? venues.items : [];
+    const tz = validZone(list.find((v) => v.isActive !== false && validZone(v.timezone))?.timezone);
+    if (tz) return tz;
+  }
+  const me = await attemptOr(() => adminApiCall<{ timeZone?: string | null }>("/v1/me/settings"), {});
+  return validZone(me.timeZone) ?? "UTC";
 }
 
 /** One fetch per request (React cache). Returns null when signed out. */
@@ -125,9 +152,15 @@ export const getWorkspace = cache(async (): Promise<Workspace | null> => {
     };
   }
   const c = ctx.data;
-  const ap = c.activePartner ?? (c.organizer ? { id: c.organizer.id, name: c.organizer.name } : null);
+  const ap = c.activePartner ?? (c.organizer ? { id: c.organizer.id, name: c.organizer.name, partnerType: c.organizer.partnerType } : null);
   const m = c.membership ?? legacyRole(c.role);
   const verificationStatus: VerificationStatus = ap?.verificationStatus ?? "verified";
+
+  const partnerType: PartnerType = ap?.partnerType ?? "organizer";
+  const [timezone, raw] = await Promise.all([
+    ap ? partnerTimeZone(ap.timezone, partnerType) : Promise.resolve("UTC"),
+    attemptOr(() => adminApiCall<{ items: RawMembership[] }>("/v1/admin/memberships"), { items: [] }),
+  ]);
 
   const partner = ap
     ? {
@@ -135,21 +168,20 @@ export const getWorkspace = cache(async (): Promise<Workspace | null> => {
         name: ap.name,
         slug: ap.slug ?? null,
         logoUrl: ap.logoUrl ?? null,
-        partnerType: ap.partnerType ?? "organizer",
+        partnerType,
         currency: ap.currency ?? "EUR",
-        timezone: ap.timezone ?? "Europe/Paris",
+        timezone,
         verificationStatus,
         submittedAt: ap.submittedAt ?? null,
         agreement: ap.agreement ? { mustAccept: !!ap.agreement.mustAccept, acceptBy: ap.agreement.acceptBy ?? null } : null,
       }
     : null;
 
-  const raw = await attemptOr(() => adminApiCall<{ items: RawMembership[] }>("/v1/admin/memberships"), { items: [] });
-  const memberships: Membership[] = raw.items.map((x) => ({
+  const memberships: Membership[] = (raw.items ?? []).map((x) => ({
     organizerId: x.organizerId,
     name: x.name,
     slug: x.slug ?? null,
-    initials: x.initials ?? initialsOf(x.name),
+    initials: cleanInitials(x.initials, x.name),
     logoUrl: x.logoUrl ?? null,
     partnerType: x.partnerType ?? "organizer",
     verificationStatus: x.verificationStatus ?? "verified",
@@ -162,7 +194,8 @@ export const getWorkspace = cache(async (): Promise<Workspace | null> => {
   return {
     userId: c.userId,
     user: {
-      displayName: c.user?.displayName ?? c.organizer?.name ?? "",
+      // Without a profile name the API echoes the Clerk user id: show the email instead (TopBar).
+      displayName: c.user ? (personName(c.user.displayName, c.userId) ?? "") : (c.organizer?.name ?? ""),
       email: c.user?.email ?? c.organizer?.email ?? null,
       avatarUrl: c.user?.avatarUrl ?? null,
     },

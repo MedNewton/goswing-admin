@@ -1,6 +1,7 @@
 import "server-only";
 
 import { adminApiCall, attempt, isApiError, isMissingRoute, type Attempt } from "@/lib/api/client";
+import { personName } from "@/workspace/names";
 import type {
   ActionResult,
   AdminTicket,
@@ -388,7 +389,7 @@ export async function loadBooking(id: string): Promise<Attempt<BookingDetail>> {
       },
       timeline: (d.timeline ?? [])
         .filter((e): e is { type: string; at: string } & typeof e => typeof e.type === "string" && typeof e.at === "string")
-        .map((e) => ({ type: e.type, at: e.at, actorName: str(e.actorName), channel: str(e.channel), detail: str(e.detail) })),
+        .map((e) => ({ type: e.type, at: e.at, actorName: personName(str(e.actorName)), channel: str(e.channel), detail: str(e.detail) })),
     },
   };
 }

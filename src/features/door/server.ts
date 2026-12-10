@@ -107,10 +107,11 @@ function mapGuest(g: RawGuest): DoorGuest {
   };
 }
 
+/** Routes 185 / 321 `status`: the live server accepts `checkedIn | notCheckedIn | paid | unpaid | free | released | refunded | guest_list | cancelled`. */
 const STATUS_PARAM: Record<DoorStatus, string | undefined> = {
   all: undefined,
-  in: "checked_in",
-  no: "not_checked_in",
+  in: "checkedIn",
+  no: "notCheckedIn",
   due: "unpaid",
   gl: "guest_list",
   cancel: "cancelled",

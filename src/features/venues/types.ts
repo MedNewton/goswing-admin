@@ -152,6 +152,15 @@ export function toCategory(raw: string | null | undefined): VenueCategory | null
   return CATEGORY_ALIASES[k] ?? CATEGORY_ALIASES[k.replace(/ /g, "_")] ?? null;
 }
 
+/**
+ * A stored venueType that is not a design category, made readable ("beach_club" → "Beach club").
+ * The live data has values outside the § D.1 list (e.g. `beach_club`).
+ */
+export function humanizeType(raw: string | null | undefined): string | null {
+  const s = raw?.replace(/[_-]+/g, " ").trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : null;
+}
+
 export const DAYS = [1, 2, 3, 4, 5, 6, 0] as const; // Monday first; API day 0 = Sunday
 
 /** "23:00" + "05:00" → "23–05". */

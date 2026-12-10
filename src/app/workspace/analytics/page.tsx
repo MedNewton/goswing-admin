@@ -50,9 +50,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   const dd = ID.test(one(sp.dd)) ? one(sp.dd) : "";
 
   const [res, eventsRes, deep] = await Promise.all([
-    loadAnalytics({ from: r.from, to: r.to, eventId: eventId || undefined }),
+    loadAnalytics({ from: r.from, to: r.to, eventId: eventId || undefined, currency: ws.partner.currency }),
     loadEventOptions(),
-    dd ? loadDeepDive(dd) : Promise.resolve(null),
+    dd ? loadDeepDive(dd, ws.partner.currency) : Promise.resolve(null),
   ]);
   const events = eventsRes.status === "ok" ? eventsRes.data : [];
   const eventOpts = events.slice().reverse().slice(0, 60).map((e) => ({ id: e.id, label: `${e.title} · ${formatDate(e.startsAt, "dayShort", locale, tz)}` }));

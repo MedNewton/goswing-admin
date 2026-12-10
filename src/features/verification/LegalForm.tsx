@@ -18,7 +18,7 @@ const COUNTRIES = ["FR", "MA", "BE", "CH", "LU", "MC", "ES", "IT", "PT", "DE", "
 type Field = "legalName" | "registrationNumber" | "line1" | "postalCode" | "city" | "countryCode" | "vatNumber" | "tin" | "dateOfBirth" | "certified";
 
 /** "Legal information" + DAC7 (route 237). TIN and date of birth stay optional in test mode. */
-export function LegalForm({ initial, kind, disabled }: { initial: LegalInfo | null; kind: "venue" | "organizer"; disabled: boolean }) {
+export function LegalForm({ initial, kind, disabled, timeZone }: { initial: LegalInfo | null; kind: "venue" | "organizer"; disabled: boolean; timeZone?: string }) {
   const t = useT("wsVerification");
   const locale = useLocale();
   const toast = useToast();
@@ -186,8 +186,8 @@ export function LegalForm({ initial, kind, disabled }: { initial: LegalInfo | nu
           <span className="flex items-center gap-1.5 text-[13px] font-bold text-success">
             <CheckCircle2 size={16} aria-hidden />
             {initial.certifiedBy
-              ? t("certifiedLine", { name: initial.certifiedBy, date: formatDate(initial.certifiedAt, "dayShort", locale) })
-              : t("certifiedLineNoName", { date: formatDate(initial.certifiedAt, "dayShort", locale) })}
+              ? t("certifiedLine", { name: initial.certifiedBy, date: formatDate(initial.certifiedAt, "dayShort", locale, timeZone) })
+              : t("certifiedLineNoName", { date: formatDate(initial.certifiedAt, "dayShort", locale, timeZone) })}
           </span>
         ) : (
           <span />

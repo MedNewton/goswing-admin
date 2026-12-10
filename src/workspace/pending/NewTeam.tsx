@@ -7,6 +7,7 @@ import { Page, PageHeader } from "@/ui/Page";
 import { Notice } from "@/ui/States";
 import { loadSentInvitations, loadTeam } from "@/features/onboarding/pending/data";
 import { InviteForm } from "@/features/onboarding/pending/InviteForm";
+import { personName } from "../names";
 
 /** Team while unverified (design newTeam): members + pending invitations + invite form (routes 109, 243, 242). */
 export async function NewTeam({ ws }: { ws: ReadyWorkspace }) {
@@ -49,9 +50,9 @@ export async function NewTeam({ ws }: { ws: ReadyWorkspace }) {
           </li>
           {others.map((m) => (
             <li key={m.memberId} className="flex min-w-0 items-center gap-3 py-3">
-              <Avatar name={m.displayName || m.email} src={m.avatarUrl} size={44} />
+              <Avatar name={personName(m.displayName) ?? m.email} src={m.avatarUrl} size={44} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <b className="truncate text-ink">{m.displayName || (m.email ?? m.phone)}</b>
+                <b className="truncate text-ink">{personName(m.displayName) ?? m.email ?? m.phone}</b>
                 {m.email ?? m.phone ? <span className="truncate text-[13px] text-muted">{m.email ?? m.phone}</span> : null}
               </span>
               <Badge tone={m.role === "member" ? "brand" : "neutral"} size="sm">

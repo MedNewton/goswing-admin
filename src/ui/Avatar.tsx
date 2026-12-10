@@ -9,10 +9,17 @@ const PALETTE = [
   ["#E9E6F3", "#2B2838"],
 ] as const;
 
+/** Up to two initials, skipping anything that is not a letter or digit ("[seed] Tangerine Club" → "TC"). */
 export function initials(name: string | null | undefined) {
-  const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
+  const parts = String(name ?? "")
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter(Boolean);
   if (parts.length === 0) return "?";
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "")).toUpperCase();
+  const first = Array.from(parts[0]!)[0] ?? "";
+  const last = parts.length > 1 ? (Array.from(parts[parts.length - 1]!)[0] ?? "") : "";
+  return (first + last).toUpperCase();
 }
 
 function colorFor(name: string) {

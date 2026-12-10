@@ -43,7 +43,7 @@ export function TopBar({ data, onOpenNav }: { data: ShellData; onOpenNav: () => 
       <button type="button" onClick={onOpenNav} aria-label={t("openMenu")} className="flex size-11 shrink-0 items-center justify-center rounded-full border-none bg-bg text-ink md:hidden">
         <MenuIcon size={20} />
       </button>
-      <WorkspaceSearch />
+      <WorkspaceSearch timeZone={data.partner?.timeZone} />
       <div className="ml-auto flex items-center gap-2 sm:gap-2.5">
         <Segmented
           label={t("language")}

@@ -1,17 +1,18 @@
 import "server-only";
 
 import { adminApiCall, attempt, type Attempt } from "@/lib/api/client";
+import { personName } from "@/workspace/names";
 
 /** Route 62 (EXT § S.2). Email is read-only here: Clerk owns it. */
 export type Profile = { displayName: string; email: string | null; phone: string; occupation: string; avatarUrl: string | null };
 
-type RawProfile = { displayName?: string | null; email?: string | null; phone?: string | null; occupation?: string | null; avatarUrl?: string | null };
+type RawProfile = { userId?: string | null; displayName?: string | null; email?: string | null; phone?: string | null; occupation?: string | null; avatarUrl?: string | null };
 
 export async function loadProfile(): Promise<Attempt<Profile>> {
   const r = await attempt(() => adminApiCall<RawProfile>("/v1/admin/me/profile"));
   if (r.status !== "ok") return r;
   const p = r.data;
-  return { status: "ok", data: { displayName: p.displayName ?? "", email: p.email ?? null, phone: p.phone ?? "", occupation: p.occupation ?? "", avatarUrl: p.avatarUrl ?? null } };
+  return { status: "ok", data: { displayName: personName(p.displayName, p.userId) ?? "", email: p.email ?? null, phone: p.phone ?? "", occupation: p.occupation ?? "", avatarUrl: p.avatarUrl ?? null } };
 }
 
 /** Partner notification types (§ S.4). Money types stay hidden in test mode (§ A.9). */

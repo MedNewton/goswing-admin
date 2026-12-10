@@ -3,6 +3,7 @@ import "server-only";
 import { adminApiCall, attempt, type Attempt } from "@/lib/api/client";
 import { applyAcceptedInvitations, listPendingInvitations } from "@/lib/team/invitations";
 import type { MemberRole, Permission, Workspace } from "@/workspace/context";
+import { personName } from "@/workspace/names";
 import {
   PERMISSIONS,
   type ActivityItem,
@@ -66,7 +67,7 @@ type RawActivity = {
   occurredAt: string;
   category?: string;
   action: string;
-  actor?: { displayName?: string | null } | null;
+  actor?: { userId?: string | null; displayName?: string | null } | null;
   count?: number;
   target?: { label?: string | null } | null;
   subject?: { label?: string | null } | null;
@@ -102,7 +103,8 @@ function normalizeMember(m: RawMember, ws: Workspace, legacy: boolean): TeamMemb
   return {
     memberId: m.memberId,
     userId: m.userId,
-    displayName: [m.displayName?.trim(), m.email, m.phone].find((x) => typeof x === "string" && x !== "") ?? "—",
+    // No profile name → the API sends the Clerk user id: fall back to email / phone.
+    displayName: [personName(m.displayName, m.userId), m.email, m.phone].find((x) => typeof x === "string" && x !== "") ?? "—",
     email: m.email ?? m.phone ?? null,
     avatarUrl: m.avatarUrl ?? null,
     role,
@@ -213,7 +215,7 @@ function normalizeActivity(a: RawActivity): ActivityItem {
     occurredAt: a.occurredAt,
     category: a.category ?? "team",
     action: a.action,
-    actorName: a.actor?.displayName ?? null,
+    actorName: personName(a.actor?.displayName, a.actor?.userId),
     count: a.count ?? 1,
     targetLabel: a.target?.label ?? null,
     subjectLabel: a.subject?.label ?? null,

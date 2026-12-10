@@ -20,7 +20,7 @@ const GROUPS = [
  * Global workspace search (design WS_FIND): results drop down while typing,
  * max 4 per group, arrow keys move, Enter opens, Escape closes.
  */
-export function WorkspaceSearch() {
+export function WorkspaceSearch({ timeZone }: { timeZone?: string }) {
   const t = useT("wsHome");
   const locale = useLocale();
   const router = useRouter();
@@ -151,7 +151,7 @@ export function WorkspaceSearch() {
                           </span>
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate text-sm font-extrabold text-ink">{h.title}</span>
-                            {h.sub || h.when ? <span className="truncate text-xs text-muted">{[h.when ? formatDate(h.when, "day", locale) : null, h.sub].filter(Boolean).join(" · ")}</span> : null}
+                            {h.sub || h.when ? <span className="truncate text-xs text-muted">{[h.when ? formatDate(h.when, "day", locale, timeZone) : null, h.sub].filter(Boolean).join(" · ")}</span> : null}
                           </span>
                         </li>
                       );

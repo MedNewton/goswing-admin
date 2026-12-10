@@ -118,10 +118,16 @@ export async function loadVerification(): Promise<Attempt<Verification>> {
   };
 }
 
-/** Route 238 (public): current agreement version + PDF. */
+/**
+ * Route 238: current agreement version + PDF. Access is "`X-Api-Key` or any JWT" (the live
+ * server answers 401 without either), so: the website key when this server has one, else
+ * the signed-in user's token (this page is always signed in).
+ */
 export async function loadAgreementMeta(lang: "fr" | "en"): Promise<AgreementMeta | null> {
   type R = Partial<{ version: string; effectiveAt: string | null; sectionCount: number; readingMinutes: number; pdfUrl: string | null }>;
-  const r = await attempt(() => anonApiCall<R>("/v1/public/legal/partner-agreement", { query: { lang }, revalidate: 300 }));
+  const path = "/v1/public/legal/partner-agreement";
+  let r = process.env.GOOSWING_API_KEY ? await attempt(() => anonApiCall<R>(path, { query: { lang }, revalidate: 300 })) : null;
+  if (r?.status !== "ok") r = await attempt(() => adminApiCall<R>(path, { query: { lang } }));
   if (r.status !== "ok" || !r.data.version) return null;
   const pdf = r.data.pdfUrl?.startsWith("https://") ? r.data.pdfUrl : null;
   return {

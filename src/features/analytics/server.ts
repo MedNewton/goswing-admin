@@ -39,7 +39,7 @@ type Raw = Record<string, unknown> & {
 };
 
 /** Route 345. `from` / `to` are ISO instants (to exclusive). */
-export async function loadAnalytics(q: { from: string; to: string; eventId?: string }): Promise<Attempt<Analytics>> {
+export async function loadAnalytics(q: { from: string; to: string; eventId?: string; currency: string }): Promise<Attempt<Analytics>> {
   if (q.eventId && !ID_RE.test(q.eventId)) return { status: "notFound" };
   const res = await attempt(() => adminApiCall<Raw>("/v1/admin/analytics", { query: { from: q.from, to: q.to, eventId: q.eventId } }));
   if (res.status !== "ok") return res;
@@ -100,7 +100,7 @@ export async function loadAnalytics(q: { from: string; to: string; eventId?: str
             byWeekday: (d.audience.byWeekday ?? []).filter((w): w is { weekday: number; share: number } => typeof w.weekday === "number" && typeof w.share === "number"),
           }
         : null,
-      currency: str(d.currency)?.trim() ?? "EUR",
+      currency: str(d.currency)?.trim() ?? q.currency,
     },
   };
 }
@@ -121,11 +121,14 @@ export type DeepDive = {
 };
 
 /** Event deep dive (route 77, Phase 5 fields when present). */
-export async function loadDeepDive(eventId: string): Promise<Attempt<DeepDive>> {
+export async function loadDeepDive(eventId: string, fallbackCurrency: string): Promise<Attempt<DeepDive>> {
   if (!ID_RE.test(eventId)) return { status: "notFound" };
   type R = {
     totalTicketsSold?: number;
     totalRevenueCents?: number;
+    checkedInCount?: number | null;
+    /** Live route 77 (Phase 4): money split; Phase 5 adds `doorRevenueCents` at the top level. */
+    revenueSplit?: { grossCents?: number | null; doorCents?: number | null; refundsCents?: number | null } | null;
     capacity?: number | null;
     showUpRate?: number | null;
     doorRevenueCents?: number | null;
@@ -134,7 +137,7 @@ export async function loadDeepDive(eventId: string): Promise<Attempt<DeepDive>> 
     reviewScore?: number | null;
     currency?: string;
     ticketTypes?: { name?: string; sold?: number; capacity?: number | null; soldOut?: boolean }[];
-    ticketSalesBreakdown?: { ticketTypeName?: string; ticketsSold?: number }[];
+    ticketSalesBreakdown?: { ticketTypeName?: string; ticketsSold?: number; capacity?: number | null }[];
     arrivalsByHour?: { arrivals?: { from?: string; count?: number }[] } | { from?: string; count?: number }[] | null;
     music?: { topSongs?: { title?: string; votes?: number; played?: boolean }[] } | null;
   };
@@ -142,23 +145,31 @@ export async function loadDeepDive(eventId: string): Promise<Attempt<DeepDive>> 
   if (res.status !== "ok") return res;
   const d = res.data;
   const arr = Array.isArray(d.arrivalsByHour) ? d.arrivalsByHour : (d.arrivalsByHour?.arrivals ?? []);
+  const split = d.revenueSplit ?? null;
+  const sold = num(d.totalTicketsSold);
+  const checkedIn = num(d.checkedInCount);
+  // A capacity of 0 means "not set" on the live server (unlimited tiers).
+  const cap = (v: unknown) => {
+    const c = num(v);
+    return c !== null && c > 0 ? c : null;
+  };
   return {
     status: "ok",
     data: {
       title: null,
-      sold: num(d.totalTicketsSold),
-      capacity: num(d.capacity),
-      showUpRate: num(d.showUpRate),
-      grossCents: num(d.totalRevenueCents),
-      doorRevenueCents: num(d.doorRevenueCents),
+      sold,
+      capacity: cap(d.capacity),
+      showUpRate: num(d.showUpRate) ?? (sold && checkedIn !== null ? checkedIn / sold : null),
+      grossCents: num(split?.grossCents) ?? num(d.totalRevenueCents),
+      doorRevenueCents: num(d.doorRevenueCents) ?? num(split?.doorCents),
       refundsCount: num(d.refundsCount),
       avgRating: num(d.avgRating) ?? num(d.reviewScore),
       ticketTypes: d.ticketTypes
         ? d.ticketTypes.map((x) => ({ name: str(x.name) ?? "—", sold: num(x.sold) ?? 0, capacity: num(x.capacity), soldOut: x.soldOut === true }))
-        : (d.ticketSalesBreakdown ?? []).map((x) => ({ name: str(x.ticketTypeName) ?? "—", sold: num(x.ticketsSold) ?? 0, capacity: null, soldOut: false })),
+        : (d.ticketSalesBreakdown ?? []).map((x) => ({ name: str(x.ticketTypeName) ?? "—", sold: num(x.ticketsSold) ?? 0, capacity: cap(x.capacity), soldOut: false })),
       arrivals: arr.filter((a): a is { from: string; count: number } => typeof a.from === "string" && typeof a.count === "number"),
       topSongs: (d.music?.topSongs ?? []).filter((s) => typeof s.title === "string").slice(0, 5).map((s) => ({ title: s.title ?? "", votes: num(s.votes) ?? 0, played: s.played === true })),
-      currency: str(d.currency)?.trim() ?? "EUR",
+      currency: str(d.currency)?.trim() ?? fallbackCurrency,
     },
   };
 }

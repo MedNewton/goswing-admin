@@ -9,13 +9,14 @@ import { cn } from "@/ui/cn";
 import { Avatar } from "@/ui/Avatar";
 import { activeNav, BOTTOM_NAV, navFor, type NavItem } from "../nav";
 import { switchPartner } from "../actions";
+import { initialsOf } from "../names";
 import { NAV_ICONS } from "./icons";
 import { profileSub } from "./profileSub";
 import type { ShellData } from "./types";
 
 function Logo({ name, src, pending, size }: { name: string; src: string | null; pending: boolean; size: number }) {
   if (pending && !src) {
-    return <span aria-hidden style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-full bg-warning text-[13px] font-extrabold text-white">{name.slice(0, 2).toUpperCase()}</span>;
+    return <span aria-hidden style={{ width: size, height: size }} className="flex shrink-0 items-center justify-center rounded-full bg-warning text-[13px] font-extrabold text-white">{initialsOf(name)}</span>;
   }
   return <Avatar name={name} src={src} size={size} shape="square" />;
 }

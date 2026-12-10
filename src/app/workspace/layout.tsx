@@ -17,7 +17,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   const data: ShellData = {
     user: ws.user,
     partner: ws.partner
-      ? { id: ws.partner.id, name: ws.partner.name, logoUrl: ws.partner.logoUrl, partnerType: ws.partner.partnerType, verificationStatus: ws.partner.verificationStatus, agreement: ws.partner.agreement }
+      ? { id: ws.partner.id, name: ws.partner.name, logoUrl: ws.partner.logoUrl, partnerType: ws.partner.partnerType, verificationStatus: ws.partner.verificationStatus, timeZone: ws.partner.timezone, agreement: ws.partner.agreement }
       : null,
     role: ws.role,
     isPending: ws.isPending,

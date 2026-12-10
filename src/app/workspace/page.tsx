@@ -31,7 +31,7 @@ export default async function WorkspacePage() {
   const canManage = ws.role === "owner" || ws.role === "admin";
   const canDoor = canManage || ws.permissions.includes("entry");
 
-  const [res, attention] = await Promise.all([canManage ? loadDashboard() : Promise.resolve(null), loadAttention()]);
+  const [res, attention] = await Promise.all([canManage ? loadDashboard(ws.partner.currency) : Promise.resolve(null), loadAttention()]);
 
   const h = hourIn(tz);
   const greet = h < 5 || h >= 18 ? t("greetEvening", { name: ws.partner.name }) : h < 12 ? t("greetMorning", { name: ws.partner.name }) : t("greetAfternoon", { name: ws.partner.name });
@@ -259,7 +259,7 @@ export default async function WorkspacePage() {
                 <LineChart
                   label={t("revenueTitle")}
                   height={90}
-                  data={d.revenue.daily.map((p) => ({ label: formatDate(`${p.date}T12:00:00Z`, "dayShort", locale, "UTC"), value: p.cents, display: formatMoney(p.cents, d.revenue?.currency ?? "EUR", locale) }))}
+                  data={d.revenue.daily.map((p) => ({ label: formatDate(`${p.date}T12:00:00Z`, "dayShort", locale, "UTC"), value: p.cents, display: formatMoney(p.cents, d.revenue?.currency ?? ws.partner.currency, locale) }))}
                   everyNthLabel={10}
                 />
               ) : null}

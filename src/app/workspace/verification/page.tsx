@@ -130,7 +130,7 @@ export default async function VerificationPage() {
       {status === "review" ? <Notice tone="info">{t("lockedNote")}</Notice> : null}
 
       <Documents docs={docs} kind={kind} disabled={!v || locked} />
-      <LegalForm initial={v?.legalInfo ?? null} kind={kind} disabled={!v || locked} />
+      <LegalForm initial={v?.legalInfo ?? null} kind={kind} disabled={!v || locked} timeZone={ws.partner.timezone} />
       <Agreement
         meta={meta}
         agreement={v?.agreement ?? null}
@@ -138,6 +138,7 @@ export default async function VerificationPage() {
         signerDefault={ws.user.displayName}
         role={ws.role}
         unavailable={!v}
+        timeZone={ws.partner.timezone}
       />
       <SubmitBar status={status} canSubmit={!!v && v.canSubmit && !locked && (status === "needed" || status === "rejected")} note={note} />
     </Page>
