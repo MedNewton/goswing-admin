@@ -178,7 +178,7 @@ export async function anonApiCall<T>(
 /**
  * Result of a call to a route that may not exist on the server yet.
  *  - ok:        the data.
- *  - missing:   the route is not deployed (HTML 404/405, or 501).
+ *  - missing:   the route is not deployed (HTML 404/405, 501, or JSON 405 method_not_allowed).
  *  - forbidden: 403 (role, permission or `partner_not_verified`).
  *  - notFound:  a JSON 404 (the resource does not exist).
  *  - error:     anything else.
@@ -190,13 +190,14 @@ export type Attempt<T> =
   | { status: "notFound" }
   | { status: "error"; code: string; message: string };
 
-/** True when the server answered without a JSON error body (route not deployed). */
+/**
+ * True when the route is not deployed: an answer without a JSON error body (HTML 404/405, 501),
+ * or the JSON `405 method_not_allowed` the API sends for a method a path does not have yet.
+ */
 export function isMissingRoute(error: unknown): boolean {
-  return (
-    isApiError(error) &&
-    error.code.startsWith("http_") &&
-    (error.status === 404 || error.status === 405 || error.status === 501)
-  );
+  if (!isApiError(error)) return false;
+  if (error.status === 405 && error.code === "method_not_allowed") return true;
+  return error.code.startsWith("http_") && (error.status === 404 || error.status === 405 || error.status === 501);
 }
 
 export async function attempt<T>(fn: () => Promise<T>): Promise<Attempt<T>> {
