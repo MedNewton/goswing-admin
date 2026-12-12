@@ -83,6 +83,8 @@ export function HeaderBar({ mode, signedIn }: { mode: HeaderMode; signedIn: bool
   const canHover = () => typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches;
   const toggle = (p: Panel) => setPanel((cur) => (cur === p ? "" : p));
 
+  // The partner log-in only shows on the partner pages (mode "partner"), not on the public site.
+  const showLogin = mode === "partner";
   const loginHref = signedIn ? "/workspace" : "/login";
   const loginShort = signedIn ? t("openWorkspace") : t("logIn");
   const loginLong = signedIn ? t("openWorkspace") : t("logInWorkspace");
@@ -149,10 +151,12 @@ export function HeaderBar({ mode, signedIn }: { mode: HeaderMode; signedIn: bool
         </nav>
         <div className={cn(bp.desk, "shrink-0 items-center gap-2.5")}>
           <LangSwitch />
-          <Link href={loginHref} title={loginLong} className={buttonClass("ghost", "lg", "px-4 text-[15px] font-bold")}>
-            <Icon name="login" size={18} />
-            {loginShort}
-          </Link>
+          {showLogin ? (
+            <Link href={loginHref} title={loginLong} className={buttonClass("ghost", "lg", "px-4 text-[15px] font-bold")}>
+              <Icon name="login" size={18} />
+              {loginShort}
+            </Link>
+          ) : null}
           <Link href={cta.href} className={buttonClass("primary", "lg", "px-[22px] text-[15px]")}>
             {cta.icon ? <Icon name={cta.icon} size={18} /> : null}
             {cta.label}
@@ -200,9 +204,11 @@ export function HeaderBar({ mode, signedIn }: { mode: HeaderMode; signedIn: bool
             <Link href="/talk-to-sales" className={buttonClass("soft", "md", "px-4 text-sm")}>
               {t("talkToSales")}
             </Link>
-            <Link href={loginHref} className={buttonClass("ghost", "md", "px-4 text-sm text-brand-ink hover:text-brand-ink")}>
-              {loginLong}
-            </Link>
+            {showLogin ? (
+              <Link href={loginHref} className={buttonClass("ghost", "md", "px-4 text-sm text-brand-ink hover:text-brand-ink")}>
+                {loginLong}
+              </Link>
+            ) : null}
           </div>
         </DropPanel>
       ) : null}
@@ -229,13 +235,15 @@ export function HeaderBar({ mode, signedIn }: { mode: HeaderMode; signedIn: bool
             <MenuRow href="/create-event" on={active === "create"}>
               {t("createEvent")}
             </MenuRow>
-            <MenuRow href="/talk-to-sales" on={active === "sales"}>
+            <MenuRow href="/talk-to-sales" on={active === "sales"} last={!showLogin}>
               {t("talkToSales")}
             </MenuRow>
-            <MenuRow href={loginHref} last>
-              <Icon name="login" size={18} />
-              {loginLong}
-            </MenuRow>
+            {showLogin ? (
+              <MenuRow href={loginHref} last>
+                <Icon name="login" size={18} />
+                {loginLong}
+              </MenuRow>
+            ) : null}
           </div>
           <div className="flex items-center justify-between gap-3 px-1 sm:hidden">
             <span className="text-sm font-extrabold text-muted">{t("language")}</span>
