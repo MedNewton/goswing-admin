@@ -147,6 +147,9 @@ export interface Song {
   genre?: string;
   eventId?: string;
   eventName?: string;
+  /** How many users suggested this track (Phase 4 EXT route 108). */
+  suggestionCount?: number;
+  createdAt?: string;
 }
 
 export interface Playlist {
@@ -293,4 +296,131 @@ export interface EventOverview {
   ticketSalesBreakdown: TicketSalesBreakdown[];
   conversionRate: number | null;  // percentage
   cancellationRate: number | null; // percentage
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4 — artists, line-up, music settings, vote lists, venue code, door
+// ---------------------------------------------------------------------------
+export type ArtistKind = "dj" | "band" | "live_act" | "singer" | "other";
+
+export interface ArtistLinks {
+  spotifyUrl: string | null;
+  appleMusicUrl: string | null;
+  soundcloudUrl: string | null;
+  youtubeUrl: string | null;
+  instagramHandle: string | null;
+  websiteUrl: string | null;
+}
+
+export interface Artist {
+  id: string;
+  slug: string | null;
+  name: string;
+  kind: ArtistKind;
+  avatarUrl: string | null;
+  genres: string[];
+  city: string | null;
+  followerCount: number;
+  isVerified: boolean;
+  createdByOrganizerId: string | null;
+  /** True when the artist claimed the profile (then organizers cannot edit it). */
+  isClaimed: boolean;
+  links: ArtistLinks | null;
+  spotifyArtistId: string | null;
+}
+
+export interface LineupEntry {
+  artist: Artist;
+  role: string | null;
+  setStartsAt: string | null;
+  setEndsAt: string | null;
+  isHeadliner: boolean;
+  sortOrder: number;
+}
+
+export type MusicMode = "both" | "suggest" | "vote" | "none";
+
+export interface MusicSettings {
+  musicMode: MusicMode;
+  suggestionsCloseAt: string | null;
+  suggestionsPerUser: number;
+  votingRequiresTicket: boolean;
+}
+
+export type VoteListStatus = "draft" | "open" | "closed";
+
+export interface VoteListTrack {
+  trackId: string;
+  title: string;
+  artistName: string;
+  artworkUrl: string | null;
+  voteCount: number;
+  fromSuggestionId: string | null;
+  /** Phase 5 (EXT 176 / route 342): when the DJ played it. `undefined` = the server did not send the field. */
+  playedAt?: string | null;
+}
+
+export interface VoteList {
+  id: string;
+  title: string;
+  status: VoteListStatus;
+  opensAt: string | null;
+  closesAt: string | null;
+  votesPerUser: number;
+  tracks: VoteListTrack[];
+}
+
+export interface VenueCode {
+  venueCode: string;
+  rotatesAt: string | null;
+}
+
+export type DoorPaymentStatus = "paid" | "unpaid" | "free" | "refunded" | "unknown";
+
+export interface DoorTicket {
+  id: string | null;
+  ticketCode: string | null;
+  ticketTypeName: string | null;
+  holderName: string | null;
+  paymentStatus: DoorPaymentStatus;
+  chargedPriceCents: number | null;
+  currency: string | null;
+  checkedInAt: string | null;
+}
+
+export interface DoorReservation {
+  id: string | null;
+  bookingRef: string | null;
+  ticketsTotal: number | null;
+  ticketsCheckedIn: number | null;
+}
+
+export interface CheckinOutcome {
+  result: "checked_in" | "payment_due";
+  ticket: DoorTicket;
+  reservation: DoorReservation | null;
+  checkinId: string | null;
+}
+
+export interface Guest {
+  ticketId: string | null;
+  ticketCode: string | null;
+  holderName: string | null;
+  ticketTypeName: string | null;
+  paymentStatus: DoorPaymentStatus;
+  checkedInAt: string | null;
+  checkinId: string | null;
+  chargedPriceCents: number | null;
+  currency: string | null;
+  bookingRef: string | null;
+}
+
+/** Minimal event info used by the per-event screens (line-up, music, door). */
+export interface EventHeader {
+  id: string;
+  title: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  venueName: string | null;
+  currency: string | null;
 }
