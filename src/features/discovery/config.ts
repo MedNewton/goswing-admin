@@ -3,7 +3,7 @@
  * and the web base URL are site config, not Odoo).
  */
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://gooswing.com").replace(/\/+$/, "");
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.gooswing.com").replace(/\/+$/, "");
 
 /** Store links. Until they are configured, the badges lead to the Get-the-app page. */
 export const APP_STORE_URL = process.env.NEXT_PUBLIC_APP_STORE_URL ?? "/app";

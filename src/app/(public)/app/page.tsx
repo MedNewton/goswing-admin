@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("metaTitle"), description: t("metaDescription"), alternates: { canonical: "/app" } };
 }
 
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://gooswing.com").replace(/\/$/, "");
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.gooswing.com").replace(/\/$/, "");
 
 /** QR to this page: on a phone it shows the store badges. */
 async function qrDataUrl(): Promise<string | null> {
