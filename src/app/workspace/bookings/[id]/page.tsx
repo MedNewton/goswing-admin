@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { notFound } from "next/navigation";
 import { requireWorkspace } from "@/workspace/guards";
 import { NewLocked } from "@/workspace/pending/NewLocked";

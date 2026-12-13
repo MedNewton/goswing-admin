@@ -1,5 +1,5 @@
 import { ArrowLeft, ExternalLink, MapPin, Music2, Pencil, Repeat, ScanLine } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import type { Attempt } from "@/lib/api/client";
 import type { Locale } from "@/i18n/define";
 import { formatDate, formatMoney, formatNumber, formatPercent } from "@/i18n/format";

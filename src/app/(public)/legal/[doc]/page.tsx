@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { CONTACT } from "@/features/site/config";
 import { allLegalDocs, findLegalDoc, LEGAL_CONFIG_KEY } from "@/features/site/legal/docs";

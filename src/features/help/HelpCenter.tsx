@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useT } from "@/i18n/client";

@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarClock, Square } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useLocale, useT } from "@/i18n/client";

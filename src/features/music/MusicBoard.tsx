@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { Check, Heart, ListMusic, MoreHorizontal, Plus, X } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocale, useT } from "@/i18n/client";

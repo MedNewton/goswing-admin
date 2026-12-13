@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { getT } from "@/i18n/server";
 import { Card } from "@/ui";
 import { CONTACT } from "@/features/site/config";

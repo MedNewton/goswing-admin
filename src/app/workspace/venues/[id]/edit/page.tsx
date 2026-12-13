@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { notFound, redirect } from "next/navigation";
 import { getTagCatalog, getVenue, getVenueGallery } from "@/features/venues/api";
 import { VenueEditForm } from "@/features/venues/edit/VenueEditForm";

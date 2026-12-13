@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Download, FileSignature } from "lucide-react";
 import { useLocale, useT } from "@/i18n/client";

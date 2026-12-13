@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { getT } from "@/i18n/server";
 import { ButtonLink, ChipRow, EmptyState, Notice, buttonClass } from "@/ui";
 import { getBestPlaces, listVenues } from "../data";

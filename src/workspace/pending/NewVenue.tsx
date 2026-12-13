@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { Lock } from "lucide-react";
 import type { ReadyWorkspace } from "../guards";
 import { getT } from "@/i18n/server";

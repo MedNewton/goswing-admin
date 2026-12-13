@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useState, useTransition } from "react";
 import { useLocale, useT } from "@/i18n/client";
 import { Button, ButtonLink, Input, Select, Textarea, cn } from "@/ui";

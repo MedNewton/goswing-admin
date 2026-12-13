@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { redirect } from "next/navigation";
 import { getOrganizer, getOrganizerGallery, getOrganizerTags } from "@/features/org-page/api";
 import { OrgPageEditForm } from "@/features/org-page/OrgPageEditForm";

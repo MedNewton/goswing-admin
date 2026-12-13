@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { X } from "lucide-react";
 import { requireWorkspace } from "@/workspace/guards";
 import { NewLocked } from "@/workspace/pending/NewLocked";

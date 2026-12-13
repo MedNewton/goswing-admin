@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { socialLinks } from "@/features/site/config";
 import { getT } from "@/i18n/server";
 import { AppleGlyph, LogoMark, PlayGlyph, SocialGlyph } from "./icons";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { getLocale, getT } from "@/i18n/server";
 import { cn } from "@/ui";
 import { venueDeepLink } from "../config";

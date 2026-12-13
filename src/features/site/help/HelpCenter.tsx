@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "@/i18n/client";
 import { cn } from "@/ui";

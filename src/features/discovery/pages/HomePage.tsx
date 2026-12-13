@@ -1,5 +1,5 @@
 import { ArrowRight, MapPin, Ticket, Users } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { getT } from "@/i18n/server";
 import { ButtonLink, ChipRow, EmptyState, Notice } from "@/ui";
 import { DEFAULT_CITY, appDeepLink } from "../config";

@@ -162,17 +162,33 @@ export async function lookupPlace(input: {
   return match;
 }
 
-/** Photo bytes for a photo name returned by lookupPlace ("places/…/photos/…"). */
-export async function fetchPhoto(name: string, maxWidth: number): Promise<Response> {
+const photoUris = new Map<string, { at: number; uri: string }>();
+const PHOTO_URI_TTL_MS = 30 * 60 * 1000;
+
+/**
+ * Google's own URL for a photo name returned by lookupPlace ("places/…/photos/…").
+ * The URL carries no API key, so the app can load the image straight from Google
+ * instead of streaming the bytes through our server. Null when Google has no photo.
+ */
+export async function fetchPhotoUri(name: string, maxWidth: number): Promise<string | null> {
   const key = placesKey();
   if (!key) throw new PlacesUnavailableError("Google Places key is not configured.");
   if (!/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(name)) {
     throw new Error("Invalid photo name.");
   }
   const width = Math.min(Math.max(Math.round(maxWidth), 64), 1600);
-  return fetch(`${PLACES_URL}/${name}/media?maxWidthPx=${width}&key=${encodeURIComponent(key)}`, {
+  const cacheKey = `${name}|${width}`;
+  const hit = photoUris.get(cacheKey);
+  if (hit && Date.now() - hit.at < PHOTO_URI_TTL_MS) return hit.uri;
+  const res = await fetch(`${PLACES_URL}/${name}/media?maxWidthPx=${width}&skipHttpRedirect=true&key=${encodeURIComponent(key)}`, {
     signal: AbortSignal.timeout(10000),
   });
+  if (!res.ok) return null;
+  const uri = ((await res.json().catch(() => null)) as { photoUri?: unknown } | null)?.photoUri;
+  if (typeof uri !== "string" || !uri.startsWith("https://")) return null;
+  if (photoUris.size > 2000) photoUris.clear();
+  photoUris.set(cacheKey, { at: Date.now(), uri });
+  return uri;
 }
 
 // ---------------------------------------------------------------------------
