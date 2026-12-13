@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useT } from "@/i18n/client";
 import { Button, Modal, Toggle } from "@/ui";

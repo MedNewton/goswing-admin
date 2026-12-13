@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { getCitiesWithCounts } from "@/lib/data/discover";
 import { attempt } from "@/lib/api/client";
 import { getT } from "@/i18n/server";

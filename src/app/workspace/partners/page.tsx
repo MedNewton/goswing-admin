@@ -1,6 +1,6 @@
 import { Building2, CalendarPlus, ExternalLink, MapPin } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { getLocale, getT } from "@/i18n/server";
 import { formatDate, formatNumber, formatPercent, formatRelative } from "@/i18n/format";
 import { Avatar, Badge, ButtonLink, Card, CardHeader, EmptyState, Kpi, Notice, type Tone } from "@/ui";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useClerk } from "@clerk/nextjs";
 import { useTransition } from "react";
 import { CircleHelp, Lock, LogOut, Menu as MenuIcon, Plus, Settings, Smartphone, User, UserCog } from "lucide-react";

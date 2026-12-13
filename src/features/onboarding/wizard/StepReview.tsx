@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { AlertTriangle, Check, CircleCheckBig, PartyPopper } from "lucide-react";
 import { useT } from "@/i18n/client";
 import { Badge, type Tone } from "@/ui/Badge";

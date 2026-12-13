@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useState } from "react";
 import { useT } from "@/i18n/client";
 import { cn } from "@/ui/cn";

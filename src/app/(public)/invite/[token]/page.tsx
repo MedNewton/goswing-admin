@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { auth } from "@clerk/nextjs/server";
 import { Mail, ShieldCheck, Smartphone, UserPlus } from "lucide-react";
 import { getLocale, getT } from "@/i18n/server";

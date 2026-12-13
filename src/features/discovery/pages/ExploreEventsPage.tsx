@@ -1,5 +1,5 @@
 import { ArrowRight, LayoutGrid, Map as MapIcon } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { getLocale, getT } from "@/i18n/server";
 import { formatMoney } from "@/i18n/format";
 import { ButtonLink, ChipRow, EmptyState, Notice, buttonClass, cn } from "@/ui";

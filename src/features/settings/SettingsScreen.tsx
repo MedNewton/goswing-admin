@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { getT, type T as Translate } from "@/i18n/server";
 import { ButtonLink } from "@/ui/Button";
 import { Card, CardHeader } from "@/ui/Card";

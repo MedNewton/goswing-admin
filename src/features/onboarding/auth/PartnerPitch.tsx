@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { BarChart3, Music, QrCode, Ticket } from "lucide-react";
 import { getT } from "@/i18n/server";
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { Check, Clock } from "lucide-react";
 import { requireWorkspace } from "@/workspace/guards";
 import { getLocale, getT } from "@/i18n/server";

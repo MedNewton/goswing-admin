@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "@/ui/Link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/define";
 import { formatDate, formatNumber } from "@/i18n/format";

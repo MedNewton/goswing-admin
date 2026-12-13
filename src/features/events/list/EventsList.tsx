@@ -1,5 +1,5 @@
 import { MapPin, Repeat } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import type { Locale } from "@/i18n/define";
 import { formatDate, formatMoney, formatNumber } from "@/i18n/format";
 import type { T } from "@/i18n/server";

@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useT } from "@/i18n/client";
 import { formatMoney } from "@/i18n/format";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import { ArrowRight, Plus, ScanLine } from "lucide-react";
 import { requireWorkspace } from "@/workspace/guards";
 import { NewHome } from "@/workspace/pending/NewHome";

@@ -1,8 +1,9 @@
 // GET /api/mobile/places/photo?name=places/…/photos/…&w=800
-// Streams a Google place photo so the API key never reaches the app.
+// Redirects to Google's own photo URL (no API key in it), so the image bytes
+// go from Google to the app without passing through our server.
 import { NextResponse, type NextRequest } from "next/server";
 import { requireMobileUser } from "@/lib/mobile/guard";
-import { fetchPhoto, PlacesUnavailableError } from "@/lib/mobile/googlePlaces";
+import { fetchPhotoUri, PlacesUnavailableError } from "@/lib/mobile/googlePlaces";
 
 export const dynamic = "force-dynamic";
 
@@ -13,20 +14,11 @@ export async function GET(req: NextRequest) {
   const name = req.nextUrl.searchParams.get("name") ?? "";
   const width = Number(req.nextUrl.searchParams.get("w") ?? 800);
   try {
-    const upstream = await fetchPhoto(name, Number.isFinite(width) ? width : 800);
-    if (!upstream.ok || !upstream.body) {
-      return NextResponse.json(
-        { error: { code: "not_found", message: "Photo not available." } },
-        { status: upstream.status === 404 ? 404 : 502 },
-      );
+    const uri = await fetchPhotoUri(name, Number.isFinite(width) ? width : 800);
+    if (!uri) {
+      return NextResponse.json({ error: { code: "not_found", message: "Photo not available." } }, { status: 404 });
     }
-    return new NextResponse(upstream.body, {
-      status: 200,
-      headers: {
-        "Content-Type": upstream.headers.get("Content-Type") ?? "image/jpeg",
-        "Cache-Control": "private, max-age=86400",
-      },
-    });
+    return NextResponse.redirect(uri, { status: 302, headers: { "Cache-Control": "private, max-age=1800" } });
   } catch (error) {
     if (error instanceof PlacesUnavailableError) {
       return NextResponse.json({ error: { code: "upstream_unavailable", message: error.message } }, { status: 503 });

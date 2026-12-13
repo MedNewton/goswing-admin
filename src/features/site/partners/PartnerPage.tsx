@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/ui/Link";
 import type { ReactNode } from "react";
 import { getLocale, getT, type T } from "@/i18n/server";
 import { formatNumber } from "@/i18n/format";

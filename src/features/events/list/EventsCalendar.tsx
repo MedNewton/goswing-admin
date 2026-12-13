@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/ui/Link";
 import type { Locale } from "@/i18n/define";
 import { formatDate } from "@/i18n/format";
 import type { T } from "@/i18n/server";
