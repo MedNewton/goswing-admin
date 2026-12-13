@@ -44,3 +44,7 @@ yarn-error.log*
 
 # idea files
 .idea
+
+# OVH package (scripts/build-ovh.sh)
+/ovh-build/
+/goswing-site-ovh-*.zip

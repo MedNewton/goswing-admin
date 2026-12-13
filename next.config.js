@@ -42,6 +42,8 @@ const LEGACY_REDIRECTS = [
 
 /** @type {import("next").NextConfig} */
 const config = {
+  // Self-contained server in .next/standalone (for the OVH VPS; Vercel ignores it).
+  output: "standalone",
   images: {
     unoptimized: true,
   },
